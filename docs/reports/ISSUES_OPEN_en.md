@@ -81,6 +81,14 @@ measurement; **low** = long-term plan or documentation.
 - To do: one phone photo of each kind of a plate with known positions (or with devices found by the beam), compare;
   check the lens distortion of the phone at the plate's place in the frame.
 
+### 26. Riser finder: a substrate over more than half of a riser edge — low
+- Source: E12-12 (section "A substrate over a riser edge").
+- State: less than half of a side covered does not matter. More than half: a substrate edge within about 0.5 mm of
+  the riser edge is taken for it (error = their distance), or a wrong line is found when the substrate hangs well
+  past it; the program does not notice. The finder and the guide tell the user to check such a side.
+- To do: let the user mark the hidden side in the finder (treated like a side off the photo: two-corner mode from
+  the opposite side), or find a rule that also holds on the real photos.
+
 ### 7. Thickness of the 11-17 test sample — low
 - Source: R11-17 §5.2 (test T9).
 - State: given as 0.1 mm, the focus readings correspond to about 0.30–0.32 mm; no later record.

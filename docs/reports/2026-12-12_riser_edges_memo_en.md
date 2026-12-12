@@ -209,6 +209,43 @@ Other rules tested for comparison:
   nearer;
 - **the strongest edge in a wide band** (35 % of the box inside): the sample edges win on the test photo.
 
+## A substrate over a riser edge
+
+A substrate larger than the riser (a wafer) often lies over one of its edges. Synthetic photo (about 52 px/mm), a
+substrate over the middle of the left riser edge, covering a fraction of its length, its edge `overhang` mm past the
+riser edge (negative: inside the riser); box 6 px outside each side; largest corner error in px
+(`substrate_cover.py`, `substrate_cover_results.txt`):
+
+| substrate | overhang (mm) | 20 % | 40 % | 50 % | 60 % | 80 % | 100 % |
+|---|---|---|---|---|---|---|---|
+| dark (Si) | 1.0 | 0.0 | 0.2 | 0.1 | 0.7 | 71.8 | 71.8 |
+| dark (Si) | 0.2 | 0.0 | 0.2 | 10.9 | 10.9 | 10.4 | 10.4 |
+| dark (Si) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.6 |
+| dark (Si) | −0.2 | 0.0 | 0.0 | 10.9 | 10.7 | 10.4 | 10.3 |
+| dark (Si) | −0.5 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.6 |
+| light | 0.2 | 0.0 | 0.2 | 11.0 | 10.9 | 10.4 | 10.4 |
+| like the plate | 0.2 | 0.0 | 0.2 | 0.1 | 0.5 | 71.8 | 71.9 |
+
+(all rows in the results file.)
+
+- **Less than half of the side covered: no effect** (the median along the side is still the riser edge).
+- **More than half covered**, two failures, not noticed by the program:
+  - the substrate edge lies in the band (within about 0.5 mm of the riser edge, past it or just inside the riser) and
+    is the stronger step: it is taken for the riser edge, error = the distance between the two (here 10 px, 0.2 mm);
+  - the substrate hangs well past the band: the riser edge is seen on too little of the side and a wrong line wins
+    (here 72 px).
+- A substrate edge flush with the riser edge, or 0.5 mm or more inside it, does no harm.
+
+Tried and dropped (worse on the real photos): leaving out the parts of a line where the band is flat (the covered
+parts), which moved two of the box plates by 8–15 px; taking the outermost clear edge instead of the strongest, which
+moved the mounted plate by 6 px. The sense of the step (light / dark) cannot tell the riser edge either: it changes
+from side to side on the real photos (lighting, reflections). Neither can the share of the side where the step is
+found: 0.63–0.7 on clean edges of the real photos, 0.8–1.0 for a substrate edge taken by mistake.
+
+So the user has to check a side covered by a substrate. The finder says so; the guide adds: when a whole side is
+hidden, use the two corners of the opposite side and the side edges (two-corner mode). Not yet: let the user mark the
+hidden side in the finder so that it is treated like a side off the photo.
+
 ## Conclusion
 
 **Feasible: the box drawn on the plate turned upright is the recommended way.** Implemented on 12-12 in the photo
@@ -264,4 +301,5 @@ and the program shows what it found:
   - mixed point + line DLT;
   - a visibility model if the automatic matching of all edges is wanted.
 - More photos: microscope photos (sharp, high contrast) and badly lit phone photos.
+- A substrate covering more than half of a riser edge: not noticed (section above; ISSUES_OPEN #26).
 - Not tested yet: lens distortion (a slightly curved edge on a phone photo near the frame border).

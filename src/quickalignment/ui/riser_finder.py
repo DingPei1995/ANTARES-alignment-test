@@ -265,7 +265,8 @@ class RiserFinderDialog(QtWidgets.QDialog):
                     f"{names[1]} found, with the two side edges (points a, b): the photo window takes them in its "
                     "two-corner mode.")
         self.status.setText(text + " Check them against the riser edges (wheel = zoom), then “Use these corners”, or "
-                            "“Redraw box”.")
+                            "“Redraw box”. A substrate covering more than half of an edge can be taken for it: "
+                            "check that edge.")
         self.status.setStyleSheet("color: #18802a; font-weight: bold;")
         self._update_buttons()
         return True

@@ -116,8 +116,9 @@ dispositif D1 (sélectionné, repère bleu). La croix rouge est le centre de la 
   les dispositifs déjà placés (les clics s'y accrochent) fixent l'échelle et la position par moindres carrés, sans
   déformer la photo (ou appariement sur une photo de plaquette utilisée plus tôt pendant que le programme tourne) ;
   les dispositifs cliqués sont ajoutés, ceux déjà présents ne changent pas.
-- **Status** : `ok`, ou le problème (hors de la zone, chevauchement, dispositif hors du substrat). Les éléments rouges
-  du dessin ont un problème.
+- **Status** : `ok`, ou le problème (pas du tout sur la zone, chevauchement, dispositif hors du substrat). Les
+  éléments rouges du dessin ont un problème. Un substrat plus grand que la rehausse qui dépasse de son bord, comme
+  souvent une plaquette de silicium, n'est pas un problème : `ok; extends past the sample area edge`, pas en rouge.
 - Molette = zoom, bouton du milieu = déplacer, clic droit = plaquette entière, Suppr = effacer la sélection (*Delete
   selected*). La ligne du bas donne les coordonnées plaquette sous la souris.
 
@@ -191,6 +192,15 @@ En vue de dessus, après *Open photo…* une fenêtre s'ouvre pour trouver les q
 
 Si aucune rehausse n'est trouvée dans le cadre, la fenêtre le dit : vérifier que la plaquette est droite, puis tracer
 le cadre plus près de la rehausse.
+
+**Un substrat (par ex. une plaquette de silicium) posé sur un bord de la rehausse** cache ce bord là où il le couvre.
+S'il en couvre **moins de la moitié**, cela ne change rien : le bord reste droit sur la plus grande partie du côté.
+S'il en couvre **plus de la moitié**, le programme ne distingue pas le bord de la rehausse de celui du substrat, et ne
+s'en aperçoit pas : il peut prendre le bord du substrat pour celui de la rehausse s'il en est à moins de 0.5 mm
+environ (dépassant à peine, ou juste à l'intérieur de la rehausse), ou trouver une mauvaise ligne si le substrat
+dépasse nettement. Vérifier ce côté : faire glisser les coins dans la fenêtre de la photo, ou *Cancel* et cliquer les
+coins à la main. Si tout un côté est caché, ses deux coins ne se voient pas du tout : utiliser les deux coins du côté
+opposé et les deux bords latéraux ([ci-dessous](#vue-de-dessus-ne-montrant-quune-partie-de-la-rehausse)).
 
 Deux autres exemples, sur des photos de téléphone d'autres plaquettes : une plaquette gating prise légèrement de biais
 (les taches de la surface de la rehausse et la laque d'argent ne trompent pas la recherche des bords), et une

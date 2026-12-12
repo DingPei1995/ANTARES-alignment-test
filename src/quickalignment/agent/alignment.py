@@ -722,6 +722,8 @@ class AlignmentSession:
     def _sample_info(self, s: Sample) -> dict:
         info = {"name": s.name, "x": s.u, "y": s.v, "length": s.length, "width": s.width, "height": s.height,
                 "warnings": self.layout.warnings(s)}
+        if self.layout.notes(s):
+            info["notes"] = self.layout.notes(s)  # not a problem: e.g. a wafer hanging past the riser edge
         if s.sn_checked is not None:
             info["height_checked_at_sn"] = s.sn_checked
         if s.devices:

@@ -20,7 +20,12 @@ def test_warnings_and_surface_height():
     c = Sample("C", u=5.0, v=0, length=2, width=2)
     layout.samples += [a, b, c]
     assert layout.warnings(a) == ["overlaps B"]
-    assert "outside sample area" in layout.warnings(c)
+    assert layout.warnings(c) == []  # hangs past the riser edge (as a wafer may): no problem, only a note
+    assert layout.notes(c) == ["extends past the sample area edge"]
+    d = Sample("D", u=7.0, v=0, length=2, width=2)  # not on the riser at all
+    layout.samples.append(d)
+    assert layout.warnings(d) == ["outside sample area"] and layout.notes(d) == []
+    assert layout.notes(a) == []
     assert a.surface_height(layout.plate) == 5.5
     assert layout.unique_name() == "S1"
 
@@ -52,7 +57,7 @@ def test_custom_plate(tmp_path):
     plate = custom_plate(6.0, 4.0, 8.2)
     assert plate.riser_bounds() == (-3.0, -2.0, 3.0, 2.0)  # centred on the plate
     assert plate.total_thickness == 8.2 and plate.base_thickness == 1.1
-    layout = SampleLayout(plate=plate, samples=[Sample("A", 0, 0, 2, 2, 0.3), Sample("B", 3.5, 0)])
+    layout = SampleLayout(plate=plate, samples=[Sample("A", 0, 0, 2, 2, 0.3), Sample("B", 4.5, 0)])
     assert layout.warnings(layout.samples[0]) == []
     assert "outside sample area" in layout.warnings(layout.samples[1])
     path = tmp_path / "c.json"

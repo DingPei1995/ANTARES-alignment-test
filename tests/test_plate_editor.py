@@ -287,6 +287,13 @@ def test_gating_plate(window):
     low = ed.add_sample(Sample("low", u=0, v=-4, length=2, width=2))
     assert ed.layout_model.warnings(ok) == []
     assert "outside sample area" in ed.layout_model.warnings(low)
+    # a substrate larger than the riser hangs past its edge: not a problem, not red
+    wafer = ed.add_sample(Sample("wafer", u=0, v=6, length=14, width=4))
+    row = ed.layout_model.samples.index(wafer)
+    status = ed.table.item(row, ed.table.columnCount() - 1)
+    assert status.text() == "ok; extends past the sample area edge"
+    assert status.foreground().color().name() == "#207020"
+    assert ed.items[id(wafer)].brush().color() != ed.items[id(low)].brush().color()
     # beam on the contact block
     m = st.model().motors_for_target(-4.0, -7.0, GATING_PLATE.contact_block_top, srn=120, srz=0)
     st.motors.set_value(m)
