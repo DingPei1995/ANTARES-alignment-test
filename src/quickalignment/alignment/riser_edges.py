@@ -19,11 +19,20 @@ riser, the corners of 4 of 5 plates within 0.1–0.5 px of those judged right by
 must hug the riser: a riser edge more than `INSIDE` px inside the box line is not looked for.
 
 Photos larger than `MAX_SIDE` px are reduced first, so the band keeps the size it was tested with.
+
+A riser not all on the photo (find_riser): the user draws the box past the photo border where the riser goes off it,
+and each side is searched on its part on the photo only.
+- All four sides partly on the photo (e.g. one corner cut off): the four lines, and the corners where they meet, even
+  a corner off the photo (where the two edges would meet).
+- One side all off the photo: only two corners are on it. The other three sides give the two corners (where the side
+  between them meets the two others) and the two side edges, returned as a point on each, as the two-corner mode of
+  the photo window takes them.
+- Two sides or more all off the photo: fewer than two corners, refused.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -139,6 +148,11 @@ class Box:
         return Box(self.cx * f, self.cy * f, self.w * f, self.h * f, self.angle)
 
 
+def _on_photo(img: GreyImage, x, y, margin: float = 2.0) -> np.ndarray:
+    rows, cols = img.g.shape
+    return (x >= margin) & (x <= cols - 1 - margin) & (y >= margin) & (y <= rows - 1 - margin)
+
+
 def _side_line(img: GreyImage, box: Box, side: int):
     """The strongest straight edge near one side of the box (0 top, 1 right, 2 bottom, 3 left): (point, direction)."""
     if side in (0, 2):
@@ -163,7 +177,12 @@ def _side_line(img: GreyImage, box: Box, side: int):
         px = base[0] + offs[:, None] * perp[0] + t[None, :] * u[0]
         py = base[1] + offs[:, None] * perp[1] + t[None, :] * u[1]
         g = _sample(img.gx, px, py) * n[0] + _sample(img.gy, px, py) * n[1]
-        score = np.abs(np.median(g, axis=1))
+        on = _on_photo(img, px, py)  # only the part of the line on the photo counts (a box may go past its border)
+        g = np.where(on, g, np.nan)
+        enough = on.sum(axis=1) >= 20
+        if not enough.any():
+            continue
+        score = np.where(enough, np.abs(np.nanmedian(np.where(enough[:, None], g, 0.0), axis=1)), 0.0)
         k = int(np.argmax(score))
         if best is None or score[k] > best[0]:
             best = (score[k], np.array([px[k, 40], py[k, 40]]), u)
@@ -183,6 +202,8 @@ def _refine(img: GreyImage, a, b, inside, half: float = 3.0, spacing: float = 2.
     pts = []
     for t in np.arange(0.1 * L, 0.9 * L, spacing):
         p = a + t * u
+        if not _on_photo(img, *(p + half * n), margin=3.0) or not _on_photo(img, *(p - half * n), margin=3.0):
+            continue  # this part of the edge is off the photo (riser cut by its border)
         off = img.step_across(p, n, half)
         if off is not None:
             pts.append(p + off * n)
@@ -214,3 +235,87 @@ def riser_corners(rgb: np.ndarray, box: Box) -> np.ndarray:
     if np.any(np.abs(local[:, 0]) > b.w / 2 + slack) or np.any(np.abs(local[:, 1]) > b.h / 2 + slack):
         raise ValueError("the edges found do not form the riser inside the box")
     return q * f  # pixel i of the reduced photo is pixel f * i of the photo
+
+
+def cut_sides(box: Box, shape) -> list[int]:
+    """Sides of the box (0 top, 1 right, 2 bottom, 3 left of the turned photo) lying (nearly) all off the photo: the
+    riser is cut there. A side only partly off is searched on its part on the photo."""
+    rows, cols = shape[:2]
+    q = box.corners()
+    out = []
+    for side in range(4):
+        a, b = q[side], q[(side + 1) % 4]
+        pts = a + np.linspace(0.0, 1.0, 41)[:, None] * (b - a)
+        off = (pts[:, 0] < 0) | (pts[:, 0] > cols - 1) | (pts[:, 1] < 0) | (pts[:, 1] > rows - 1)
+        if off.mean() > 0.9:
+            out.append(side)
+    return out
+
+
+@dataclass
+class RiserFound:
+    """What find_riser found: the corners in the plate's click order (4), or, when the riser is cut by the photo
+    border, the two corners on it (`pair`: their indices 0 top left, 1 top right, 2 bottom right, 3 bottom left) and
+    a point on each of the two side edges that start there (the two-corner mode's points a, b)."""
+
+    corners: np.ndarray
+    pair: tuple[int, int] | None = None
+    edge_points: np.ndarray | None = field(default=None)
+
+
+def _visible_length(img: GreyImage, start, direction, length: float) -> float:
+    """How far from `start` along `direction` the photo goes, up to `length`."""
+    t = np.linspace(0.0, length, 200)
+    pts = np.asarray(start) + t[:, None] * np.asarray(direction)
+    on = _on_photo(img, pts[:, 0], pts[:, 1], margin=3.0)
+    if on.all():
+        return float(length)
+    return float(t[max(int(np.argmin(on)) - 1, 0)])
+
+
+def find_riser(rgb: np.ndarray, box: Box) -> RiserFound:
+    """The riser corners from a box drawn around it on the photo turned upright; the box may go past the photo border
+    where the riser does. No side of the box all off the photo: the four corners (riser_corners; a corner cut off by
+    the border is where its two edges meet). One side all off: the two corners on the photo and their side edges.
+    More: ValueError."""
+    cut = cut_sides(box, rgb.shape)
+    if not cut:
+        return RiserFound(riser_corners(rgb, box))
+    if len(cut) > 1:
+        raise ValueError("the box goes past the photo on more than one side: at least two corners of the riser must "
+                         "be on the photo")
+    missing = cut[0]
+    rows, cols = rgb.shape[:2]
+    f = max(1, int(np.ceil(max(rows, cols) / MAX_SIDE)))
+    img = GreyImage(rgb[::f, ::f] if f > 1 else rgb)
+    b = box.scaled(1.0 / f)
+    near = (missing + 2) % 4  # the side between the two corners on the photo
+    sa, sb = (near - 1) % 4, (near + 1) % 4  # the side edges from its two ends
+    lines = {s: _side_line(img, b, s) for s in (sa, near, sb)}
+    c1, c2 = _intersect(lines[sa], lines[near]), _intersect(lines[near], lines[sb])
+    depth = b.h if near in (0, 2) else b.w
+
+    def inward(line, corner):  # the side line's direction from its corner into the box
+        u = line[1]
+        return u if u @ (b.c - corner) > 0 else -u
+
+    ln = _refine(img, c1, c2, b.c) or lines[near]
+    refined = {}
+    for s, c in ((sa, c1), (sb, c2)):
+        d = inward(lines[s], c)
+        reach = _visible_length(img, c, d, depth)
+        if reach < 15:
+            raise ValueError("a side edge of the riser is hardly on the photo")
+        refined[s] = (_refine(img, c, c + reach * d, b.c) or lines[s], reach)
+    c1, c2 = _intersect(refined[sa][0], ln), _intersect(ln, refined[sb][0])
+    points = []
+    for s, c in ((sa, c1), (sb, c2)):
+        line, reach = refined[s]
+        d = inward(line, c)
+        points.append(c + 0.75 * reach * d)
+    local = np.c_[(np.array([c1, c2]) - b.c) @ b.e1, (np.array([c1, c2]) - b.c) @ b.e2]
+    slack = 2 * OUTSIDE + 5 + 0.5 * max(b.w, b.h) * np.tan(np.radians(ANGLE))
+    if np.any(np.abs(local[:, 0]) > b.w / 2 + slack) or np.any(np.abs(local[:, 1]) > b.h / 2 + slack):
+        raise ValueError("the edges found do not form the riser inside the box")
+    first = (missing + 2) % 4  # c1 is corner `near` of the click order: corner k joins sides k - 1 and k
+    return RiserFound(np.array([c1, c2]) * f, (first, (first + 1) % 4), np.array(points) * f)

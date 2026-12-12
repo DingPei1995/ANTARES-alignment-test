@@ -532,3 +532,36 @@ def test_open_photo_finds_corners_then_correct_or_discard(app, monkeypatch):
     assert not angle.find_btn.isVisibleTo(angle)
     monkeypatch.setattr(angle, "run_finder", run)
     assert angle.load_photo(str(REAL_PHOTO)) and not angle.find_riser()
+
+
+def test_riser_not_all_on_the_photo_two_corner_mode(app, monkeypatch):
+    """A box past the photo border on one side: two corners and the side edges found; the photo window takes them in
+    its two-corner mode without asking; Discard -> back to the four corners clicked by hand."""
+    from quickalignment.ui.riser_finder import RiserFinderDialog
+    from test_riser_edges import REAL_RISER
+    rgb = np.ascontiguousarray(np.asarray(__import__("PIL.Image", fromlist=["Image"]).open(REAL_PHOTO)
+                                          .convert("RGB"))[:450])  # the photo ends across the riser
+    f = RiserFinderDialog(rgb)
+    top = np.degrees(np.arctan2(*(REAL_RISER[1] - REAL_RISER[0])[::-1]))
+    f.set_angle(-top)
+    scene = [f.item.mapToScene(QtCore.QPointF(x, y)) for x, y in REAL_RISER]
+    x0, y0 = min(p.x() for p in scene) - 6, min(p.y() for p in scene) - 6
+    x1, y1 = max(p.x() for p in scene) + 6, max(p.y() for p in scene) + 6
+    f.box_btn.click()
+    f.view.dragged.emit(x0, y0, x1, y1)  # the bottom of the box is off the photo
+    assert f.pair == (0, 1) and len(f.corners) == 2 and len(f.edge_points) == 2 and f.use_btn.isEnabled()
+    assert np.linalg.norm(f.corners - REAL_RISER[:2], axis=1).max() < 2.0
+    assert "Only two corners" in f.status.text() and len(f._marks) == 4  # 1, 2, a, b
+    # the photo window takes them in the two-corner mode
+    dlg = PhotoImportDialog(GATING_PLATE, 0.5)
+    dlg.set_photo(rgb)
+    monkeypatch.setattr(dlg, "run_finder", lambda finder: (setattr(finder, "corners", f.corners),
+                                                           setattr(finder, "pair", f.pair),
+                                                           setattr(finder, "edge_points", f.edge_points), True)[-1])
+    assert dlg.find_riser()
+    reg = dlg.reg
+    assert reg.two_corners == (0, 1) and len(reg.corners) == 2 and all(it.moved for it in reg.edge_items)
+    assert np.allclose(reg.edge_positions(), f.edge_points) and reg.h is not None and dlg.auto_corners
+    assert "Only two corners of the riser are on the photo" in dlg.instruction.text()
+    dlg.discard_btn.click()
+    assert reg.two_corners is None and reg.corners == [] and len(reg.ref_points) == 4 and not dlg.auto_corners

@@ -185,6 +185,26 @@ For a top view, after *Open photo…* a window opens to find the four corners fo
 If no riser is found in the box, the window says so: check that the plate is upright and draw the box again, closer to
 the riser.
 
+Two more examples, on phone photos of other plates: a gating plate taken slightly tilted (the speckled riser surface
+and silver paint do not mislead the edges), and a standard plate mounted in the chamber, seen from the front with an
+out-of-focus foreground:
+
+![Gating plate, tilted phone photo: the four corners found](images/guide/photo_find_riser_tilted.png)
+
+![Standard plate mounted in the chamber: the four corners found](images/guide/photo_find_riser_mounted.png)
+
+**A riser not all on the photo** is found the same way: draw the box past the photo border where the riser goes off
+it. Each side is looked for on its part on the photo only, and the program decides by itself what it has:
+- **every side of the box partly on the photo** (a corner cut off): the four corners, a corner off the photo being
+  where its two edges meet. The more of it is cut, the shorter its edges on the photo, the less precise it is: check
+  it;
+- **one side of the box all off the photo**: only two corners are on it. They are found with the two side edges
+  (points **a**, **b**), and the photo window takes them in its two-corner mode
+  ([below](#top-view-showing-only-part-of-the-riser)) without asking;
+- two sides or more all off the photo: fewer than two corners, refused.
+
+![A riser cut by the photo border: two corners and the side edges found](images/guide/photo_find_riser_cut.png)
+
 #### Top view showing only part of the riser
 
 When the photo is taken from straight above but does not show the whole riser (a close-up, a microscope at low

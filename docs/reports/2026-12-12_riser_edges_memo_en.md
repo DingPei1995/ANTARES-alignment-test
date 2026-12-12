@@ -215,6 +215,11 @@ Other rules tested for comparison:
 window: after *Open photo…* of a top view (`ui/riser_finder.py`, `alignment/riser_edges.py`). There the angle search is
 ±8° (a hand-held top view has a few degrees of perspective), and the band holds for the end of each edge nearest the
 box line.
+A riser cut by the photo border is found the same way (the box goes past the border; each side searched on its part
+on the photo): a corner off the photo is where its two edges meet (within 0.06 px on the synthetic photo; 1.5 px median
+on the test photo with the corner 24 px off, 6.6 px with it 44 px off); with one side of the box all off the photo, the
+two corners on it and their side edges go to the two-corner mode by themselves (the owner's two-corner photo: within 0.5 px).
+
 - The user turns the plate upright, drags a box hugging the riser, and checks the outline found.
 - The program finds each riser edge as the strongest straight edge in a band along the box line, then the corners, to
   a fraction of a pixel (median 0.1–0.5 px on four of the five plates tested), in about 0.1 s.

@@ -192,6 +192,27 @@ En vue de dessus, après *Open photo…* une fenêtre s'ouvre pour trouver les q
 Si aucune rehausse n'est trouvée dans le cadre, la fenêtre le dit : vérifier que la plaquette est droite, puis tracer
 le cadre plus près de la rehausse.
 
+Deux autres exemples, sur des photos de téléphone d'autres plaquettes : une plaquette gating prise légèrement de biais
+(les taches de la surface de la rehausse et la laque d'argent ne trompent pas la recherche des bords), et une
+plaquette standard montée dans la chambre, vue de face avec un premier plan flou :
+
+![Plaquette gating, photo légèrement de biais : les quatre coins trouvés](images/guide/photo_find_riser_tilted.png)
+
+![Plaquette standard montée dans la chambre : les quatre coins trouvés](images/guide/photo_find_riser_mounted.png)
+
+**Une rehausse qui n'est pas entière sur la photo** se trouve de la même façon : tracer le cadre au-delà du bord de la
+photo, là où la rehausse en sort. Chaque côté est cherché sur sa partie dans la photo seulement, et le programme
+décide seul de ce qu'il a :
+- **chaque côté du cadre en partie sur la photo** (un coin coupé) : les quatre coins ; un coin hors de la photo est
+  là où ses deux bords se rencontrent. Plus il est coupé, plus ses bords sur la photo sont courts et moins il est
+  précis : le vérifier ;
+- **un côté du cadre entièrement hors de la photo** : seuls deux coins y sont. Ils sont trouvés avec les deux bords
+  latéraux (points **a**, **b**), et la fenêtre de la photo les prend dans son mode à deux coins
+  ([ci-dessous](#vue-de-dessus-ne-montrant-quune-partie-de-la-rehausse)) sans rien demander ;
+- deux côtés ou plus entièrement hors de la photo : moins de deux coins, refusé.
+
+![Une rehausse coupée par le bord de la photo : deux coins et les bords latéraux trouvés](images/guide/photo_find_riser_cut.png)
+
 #### Vue de dessus ne montrant qu'une partie de la rehausse
 
 Quand la photo est prise à la verticale mais ne montre pas toute la rehausse (gros plan, microscope à faible
