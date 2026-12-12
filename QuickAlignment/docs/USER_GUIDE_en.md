@@ -112,8 +112,9 @@ sample area (gating plate: 11 × 10.5 mm above the contact block).
   already on it (clicks snap to them) set the scale and the position by least squares, without distorting the photo
   (or match on a plate photo used earlier while the program runs); the devices clicked are added, those already there
   are not changed.
-- **Status**: `ok`, or what is wrong (outside the sample area, overlapping, device outside its substrate). Red items
-  on the drawing have a problem.
+- **Status**: `ok`, or what is wrong (not on the sample area at all, overlapping, device outside its substrate). Red
+  items on the drawing have a problem. A substrate larger than the riser that hangs past its edge, as a wafer often
+  does, is no problem: `ok; extends past the sample area edge`, not red.
 - Wheel = zoom, middle drag = pan, right click = whole plate, Del = delete the selection (*Delete selected*). The
   line at the bottom gives the plate coordinates under the mouse.
 
@@ -184,6 +185,14 @@ For a top view, after *Open photo…* a window opens to find the four corners fo
 
 If no riser is found in the box, the window says so: check that the plate is upright and draw the box again, closer to
 the riser.
+
+**A substrate (e.g. a wafer) lying over a riser edge** hides that edge where it covers it. Covering **less than half**
+of a side, it does not matter: the edge still runs straight along most of the side. Covering **more than half**, the
+program cannot tell the riser edge from the substrate edge, and does not notice it: it may take the substrate edge for
+the riser edge when that lies within about 0.5 mm of it (hanging just past it, or just inside the riser), or find a
+wrong line when the substrate hangs well past it. Check that side: drag the corners in the photo window, or press
+*Cancel* and click the corners by hand. When a whole side is hidden, its two corners cannot be seen at all: use the
+two corners of the opposite side and the two side edges instead ([below](#top-view-showing-only-part-of-the-riser)).
 
 Two more examples, on phone photos of other plates: a gating plate taken slightly tilted (the speckled riser surface
 and silver paint do not mislead the edges), and a standard plate mounted in the chamber, seen from the front with an

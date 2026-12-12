@@ -47,6 +47,7 @@
 | 18 | CadCollision 加载 `quickalignment.cadmodel` 的代码丢了，程序打不开 | M11-20 §6 | 已恢复（注：CAD 代码目前不在这个仓库里） | 11-20 |
 | 19 | 光学元件的对焦位置只适用于 95 eV | R11-17 §8 步骤 6 | 程序支持其他光子能量（`configs/optics_vs_hv.json`，agent 工具 `align_photon_energy`、`align_add_optic_hv_point`） | 11-22 |
 | 25 | 从照片上找到的 riser 边缘求角：程序能否自己找到？几条平行边（背板、托轮廓、样品边）中哪条是 riser 的？ | E12-12（原 ISSUES_OPEN #20） | 用户把俯视照片转正，贴着 riser 拖一个方框；每一侧在框线内侧附近的带内取沿全长都直的最强边（中位梯度），再精修；这个带排除了其他平行边。5 块测试托中 4 块精度 0.1–0.5 px，第 5 块在 5 px 内。已加入照片窗口，*Open photo…* 之后弹出（`ui/riser_finder.py`、`alignment/riser_edges.py`）；找到的角可以拖动修正或放弃 | 12-12 |
+| 27 | 比 riser 大的衬底（伸出 riser 边的硅片）被标红为 "outside sample area"，好像放置有错 | 使用者，12-12 | 只有完全不在 riser 上的样品才算问题；伸出 riser 边的显示 "ok; extends past the sample area edge"，不标红（`SampleLayout.notes`；agent：样品信息中的 `notes`） | 12-12 |
 
 ## Capillary 与光学元件
 

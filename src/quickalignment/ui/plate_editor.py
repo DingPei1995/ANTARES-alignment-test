@@ -384,7 +384,8 @@ def make_table(columns: list[str]) -> QtWidgets.QTableWidget:
     # the spare width goes to the name, not to the status ("ok" or the warnings)
     header.setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
     table.horizontalHeaderItem(len(columns) - 1).setToolTip(
-        "Check of the placement: “ok”, or what is wrong (outside the sample area / substrate, overlapping)")
+        "Check of the placement: “ok”, or what is wrong (not on the sample area, device outside its substrate, "
+        "overlapping).\nA substrate hanging past the sample-area edge is fine (“ok; extends past the sample area edge”).")
     table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
     return table
 
@@ -1076,9 +1077,10 @@ class PlateEditor(QtWidgets.QWidget):
         self._updating_table = True
         for row, s in enumerate(self.layout_model.samples):
             warnings = self.layout_model.warnings(s)
+            notes = self.layout_model.notes(s)  # no problem (e.g. a wafer hanging past the riser): not red
             self.items[id(s)].sync_from_sample(ok=not warnings)
             status = self.table.item(row, len(COLUMNS) - 1)
-            status.setText("; ".join(warnings) or "ok")
+            status.setText("; ".join(warnings) or "; ".join(["ok"] + notes))
             status.setToolTip(status.text())
             status.setForeground(QtGui.QBrush(QtGui.QColor("#c00000" if warnings else "#207020")))
         for row, (s, d) in enumerate(self._device_rows):
