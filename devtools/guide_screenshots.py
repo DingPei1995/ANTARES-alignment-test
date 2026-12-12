@@ -364,6 +364,30 @@ def calibration_shots(app, store: CalibrationStore) -> None:
     win.close()
 
 
+def finder_shot(app, rgb, corners, name: str, margin: float = 8.0) -> None:
+    """The finder window on a photo: turned upright (the riser's top edge along x), a box `margin` px around the riser
+    corners (computed in this window: its scene depends on the photo's size), the corners found."""
+    from quickalignment.ui.riser_finder import RiserFinderDialog
+    corners = np.asarray(corners, float)
+    finder = RiserFinderDialog(rgb)
+    finder.resize(1100, 820)
+    finder.show()
+    finder.set_angle(-np.degrees(np.arctan2(*(corners[1] - corners[0])[::-1])))
+    scene = np.array([[finder.item.mapToScene(QtCore.QPointF(x, y)).x(), finder.item.mapToScene(QtCore.QPointF(x, y)).y()]
+                      for x, y in corners])
+    (x0, y0), (x1, y1) = scene.min(axis=0) - margin, scene.max(axis=0) + margin
+    finder.box_btn.click()
+    finder.view.dragged.emit(x0, y0, x1, y1)
+    settle(app)
+    # zoomed on the box (the user zooms with the wheel), so the corners can be judged in the picture
+    w, h = x1 - x0, y1 - y0
+    finder.view._zoomed = True  # as after the wheel: a resize keeps the zoom
+    finder.view.fitInView(QtCore.QRectF(x0 - 0.35 * w, y0 - 0.3 * h, 1.7 * w, 1.6 * h), QtCore.Qt.KeepAspectRatio)
+    settle(app)
+    save(finder, name, app)
+    finder.close()
+
+
 def photo_mode_shots(app) -> None:
     """Samples from a photo: the question asked first, a top view showing two riser corners only (synthetic photo
     of the tests), and a photo at an angle (the gating plate photo: riser corners, then plate corners paired)."""
@@ -384,22 +408,20 @@ def photo_mode_shots(app) -> None:
     save(box, "photo_question", app)
     box.close()
 
-    # the corners found from a box around the riser: the gating photo turned upright, the box and the outline found
-    from quickalignment.ui.riser_finder import RiserFinderDialog
+    # the corners found from a box around the riser (riser_finder.py): the gating photo of the tests, then the photos
+    # of the owner (docs/reports/src/riser_edges_2026-12-12/photos), each turned upright with the box hugging its
+    # riser; and a riser cut by the photo border (two corners)
     from test_riser_edges import REAL_RISER
-    finder = RiserFinderDialog(np.asarray(read_rgb(REAL_PHOTO)))
-    finder.resize(1100, 820)
-    finder.show()
-    top = np.degrees(np.arctan2(*(REAL_RISER[1] - REAL_RISER[0])[::-1]))
-    finder.set_angle(-top)
-    scene = np.array([[finder.item.mapToScene(QtCore.QPointF(x, y)).x(), finder.item.mapToScene(QtCore.QPointF(x, y)).y()]
-                      for x, y in REAL_RISER])
-    (x0, y0), (x1, y1) = scene.min(axis=0) - 8, scene.max(axis=0) + 8
-    finder.view.dragged.emit(x0, y0, x1, y1)
-    settle(app)
-    finder.view.fit()
-    save(finder, "photo_find_riser", app)
-    finder.close()
+    photos = HERE / "docs" / "reports" / "src" / "riser_edges_2026-12-12" / "photos"
+    finder_shot(app, np.asarray(read_rgb(REAL_PHOTO)), REAL_RISER, "photo_find_riser")
+    finder_shot(app, np.asarray(read_rgb(photos / "gating_tilted.jpg")),
+                [(523.1, 1049.2), (1045.3, 1149.7), (949.2, 1653.9), (421.0, 1549.4)], "photo_find_riser_tilted")
+    finder_shot(app, np.asarray(read_rgb(photos / "mounted_front.jpg")),
+                [(551.7, 419.0), (922.2, 421.5), (912.1, 954.0), (546.3, 950.6)], "photo_find_riser_mounted")
+    # the plate from above with only part of the riser: the photo ends across the riser, the box goes past it
+    above = np.ascontiguousarray(np.asarray(read_rgb(photos / "gating_above.jpg"))[:1650])
+    finder_shot(app, above, [(504.1, 1344.7), (1021.4, 1351.3), (1021.4, 1840.0), (504.1, 1840.0)],
+                "photo_find_riser_cut")
 
     img, h = _top_view_photo()
     two = PhotoImportDialog(STANDARD_PLATE, 0.525)

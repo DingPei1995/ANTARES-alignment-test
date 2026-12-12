@@ -65,3 +65,42 @@ def test_no_riser_in_the_box():
     flat = np.full((300, 300, 3), 120, np.uint8)
     with pytest.raises(ValueError):
         riser_corners(flat, Box(150, 150, 100, 100))
+
+
+# -- a riser not all on the photo: the box goes past the photo border ----------------------------------------------
+
+@pytest.mark.parametrize("cut, crop, shift, pair", [
+    ("bottom", (slice(0, 600), slice(None)), (0, 0), (0, 1)),
+    ("top", (slice(450, None), slice(None)), (0, 450), (2, 3)),
+    ("left", (slice(None), slice(520, None)), (520, 0), (1, 2)),
+    ("right", (slice(None), slice(0, 700)), (0, 0), (3, 0)),
+])
+def test_two_corners_when_one_side_is_off_the_photo(cut, crop, shift, pair):
+    from quickalignment.alignment.riser_edges import cut_sides, find_riser
+    img, _ = synthetic_photo()
+    truth = np.array(PHOTO_CORNERS) - 0.5 - np.array(shift)
+    photo = img[crop]
+    box = hugging_box(truth, top_angle(truth), (6, 6, 6, 6))
+    assert len(cut_sides(box, photo.shape)) == 1
+    found = find_riser(photo, box)
+    assert found.pair == pair
+    assert np.abs(found.corners - truth[list(pair)]).max() < 0.2
+    # a, b lie on the side edges starting at the two corners, on the photo
+    i, j = pair
+    for (x, y), (a, b) in zip(found.edge_points, ((truth[i], truth[(i - 1) % 4]), (truth[j], truth[(j + 1) % 4]))):
+        d = b - a
+        assert abs((np.array([x, y]) - a) @ np.array([-d[1], d[0]]) / np.hypot(*d)) < 0.2
+        assert 0 <= x < photo.shape[1] and 0 <= y < photo.shape[0]
+
+
+def test_corner_off_the_photo_and_too_much_cut():
+    from quickalignment.alignment.riser_edges import find_riser
+    img, _ = synthetic_photo()
+    truth = np.array(PHOTO_CORNERS) - 0.5
+    box = hugging_box(truth, top_angle(truth), (6, 6, 6, 6))
+    found = find_riser(img[:980], box)  # the bottom right corner (y 1009.5) off the photo: where its edges meet
+    assert found.pair is None and np.abs(found.corners - truth).max() < 0.2
+    with pytest.raises(ValueError):
+        find_riser(img[:900, :850], box)  # two sides all off: one corner left
+    full = find_riser(img, box)  # all on the photo: as riser_corners
+    assert full.pair is None and np.allclose(full.corners, riser_corners(img, box))

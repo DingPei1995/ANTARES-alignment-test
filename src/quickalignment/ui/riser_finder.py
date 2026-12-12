@@ -7,6 +7,8 @@ Opened after a top-view plate photo is opened (Samples from a photo):
 3. on release the program finds the four corners from the riser edges near the box sides and draws them; the drag
    turns the photo again and the button reads "Redraw box" (it removes the box and the corners, and the next drag
    draws a new box). "Use these corners" places them in the photo window (to be dragged or discarded there).
+   A box going past the photo on one side: the riser is cut there; the two corners on the photo and the two side
+   edges starting at them are found, and the photo window takes them in its two-corner mode (no choice to make).
 "Cancel" closes the window without corners (the photo window is then in its usual hand-clicking mode).
 """
 
@@ -17,7 +19,8 @@ import numpy as np
 from ._qt import QtCore, QtGui, QtWidgets
 from .photo_widgets import ZoomView, array_to_qimage, step_style
 from .plate_editor import cosmetic_pen
-from ..alignment.riser_edges import Box, riser_corners
+from ..alignment.photo import rect_corners
+from ..alignment.riser_edges import Box, find_riser
 
 Qt = QtCore.Qt
 
@@ -31,7 +34,9 @@ class RiserFinderDialog(QtWidgets.QDialog):
         self.setWindowTitle("Find the riser corners")
         self.resize(1100, 860)
         self.photo = photo
-        self.corners: np.ndarray | None = None  # found: photo pixels, plate click order
+        self.corners: np.ndarray | None = None  # found: photo pixels, plate click order (4, or the 2 of `pair`)
+        self.pair: tuple[int, int] | None = None  # riser cut by the photo border: the two corners found
+        self.edge_points: np.ndarray | None = None  # ... and a point on each side edge starting there (a, b)
         self.box: Box | None = None
         self._box_item = None
         self._found_item = None
@@ -188,7 +193,7 @@ class RiserFinderDialog(QtWidgets.QDialog):
                 self.scene.removeItem(it)
         self._box_item = self._found_item = None
         self._marks = []
-        self.box = self.corners = None
+        self.box = self.corners = self.pair = self.edge_points = None
         if hasattr(self, "use_btn"):
             self._update_buttons()
 
@@ -225,7 +230,7 @@ class RiserFinderDialog(QtWidgets.QDialog):
             return False
         QtWidgets.QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            self.corners = riser_corners(self.photo, box)
+            found = find_riser(self.photo, box)
         except ValueError as exc:
             self.corners = None
             self.status.setText(f"No riser found in this box: {exc}. Is the plate upright (tab up)? “Redraw box” close "
@@ -235,24 +240,46 @@ class RiserFinderDialog(QtWidgets.QDialog):
             return False
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
+        self.corners, self.pair, self.edge_points = found.corners, found.pair, found.edge_points
         pts = [self.item.mapToScene(QtCore.QPointF(x, y)) for x, y in self.corners]
-        self._found_item = self.scene.addPolygon(QtGui.QPolygonF(pts), cosmetic_pen(COLOR_FOUND, 2))
+        if self.pair is None:
+            self._found_item = self.scene.addPolygon(QtGui.QPolygonF(pts), cosmetic_pen(COLOR_FOUND, 2))
+            numbers = [1, 2, 3, 4]
+        else:  # the edge between the two corners, and the side edges from them to the points a, b
+            ends = [self.item.mapToScene(QtCore.QPointF(x, y)) for x, y in self.edge_points]
+            path = QtGui.QPainterPath(ends[0])
+            for p in (pts[0], pts[1], ends[1]):
+                path.lineTo(p)
+            self._found_item = self.scene.addPath(path, cosmetic_pen(COLOR_FOUND, 2))
+            numbers = [k + 1 for k in self.pair]
+            for label, p in zip("ab", ends):
+                self._marks.append(self._mark(p, label))
         self._found_item.setZValue(11)
-        r = 6
-        for k, p in enumerate(pts):  # the corners, numbered in the plate's click order
-            mark = self.scene.addEllipse(-r, -r, 2 * r, 2 * r, cosmetic_pen(COLOR_FOUND, 2))
-            mark.setFlag(QtWidgets.QGraphicsItem.ItemIgnoresTransformations)
-            mark.setPos(p)
-            label = QtWidgets.QGraphicsSimpleTextItem(str(k + 1), mark)
-            label.setBrush(QtGui.QBrush(COLOR_FOUND))
-            label.setPos(r + 1, -r - 14)
-            mark.setZValue(12)
-            self._marks.append(mark)
-        self.status.setText("Corners found (green). Check them against the riser edges (wheel = zoom), then “Use "
-                            "these corners”, or “Redraw box”.")
+        for k, p in zip(numbers, pts):  # the corners, numbered in the plate's click order
+            self._marks.append(self._mark(p, str(k)))
+        if self.pair is None:
+            text = "Corners found (green)."
+        else:
+            names = [rect_corners((0, 0, 1, 1))[k][0].split(" (")[0] for k in self.pair]
+            text = (f"Only two corners of the riser are on the photo (the box goes past it): {names[0]} and "
+                    f"{names[1]} found, with the two side edges (points a, b): the photo window takes them in its "
+                    "two-corner mode.")
+        self.status.setText(text + " Check them against the riser edges (wheel = zoom), then “Use these corners”, or "
+                            "“Redraw box”.")
         self.status.setStyleSheet("color: #18802a; font-weight: bold;")
         self._update_buttons()
         return True
+
+    def _mark(self, p, label: str):
+        r = 6
+        mark = self.scene.addEllipse(-r, -r, 2 * r, 2 * r, cosmetic_pen(COLOR_FOUND, 2))
+        mark.setFlag(QtWidgets.QGraphicsItem.ItemIgnoresTransformations)
+        mark.setPos(p)
+        text = QtWidgets.QGraphicsSimpleTextItem(label, mark)
+        text.setBrush(QtGui.QBrush(COLOR_FOUND))
+        text.setPos(r + 1, -r - 14)
+        mark.setZValue(12)
+        return mark
 
     def _update_instruction(self) -> None:
         self.instruction.setText(

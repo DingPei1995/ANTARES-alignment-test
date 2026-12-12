@@ -7,7 +7,9 @@
    numbers shown in the right view (the next one in red); drag them to refine.
    Top view: after a photo is opened, the corners can be found from the riser edges (riser_finder.py: the user
    turns the photo upright and drags a box around the riser); they are then placed here, to be checked and dragged,
-   or discarded ("Discard found corners": click them by hand).
+   or discarded ("Discard found corners": click them by hand). A riser not all on the photo is found the same way
+   (the box goes past the photo border): a corner off the photo where its edges meet, or, with one side all off,
+   the two corners and their side edges in the two-corner mode, set without asking.
    Top view that does not show the whole riser: "Riser not all on the
    photo?" picks two neighbouring corners; after clicking them the two side
    edges are drawn on the photo (points a, b) and can be dragged onto the real
@@ -359,22 +361,30 @@ class PhotoImportDialog(QtWidgets.QDialog):
         from .riser_finder import RiserFinderDialog
         if self.reg.photo is None or not self.top_view:
             return False
-        if self.reg.two_corners is not None:
-            self.set_two_corners(None)
         finder = RiserFinderDialog(self.reg.photo, self)
         if not self.run_finder(finder) or finder.corners is None:
             return False
-        self.place_found_corners(finder.corners)
+        self.place_found_corners(finder.corners, finder.pair, finder.edge_points)
         return True
 
-    def place_found_corners(self, corners) -> None:
-        self.reg.set_corners([tuple(map(float, c)) for c in corners])
+    def place_found_corners(self, corners, pair=None, edge_points=None) -> None:
+        """The corners found from a box: four (some may be off the photo, where their edges meet), or, when the riser
+        is cut by the photo border, two (`pair`) with a point on each side edge: the two-corner mode, taken without
+        asking."""
+        if (pair is None) != (self.reg.two_corners is None) or (pair is not None and self.reg.two_corners != pair):
+            self.set_two_corners(None if pair is None else tuple(pair))
+        points = [tuple(map(float, c)) for c in corners]
+        if pair is not None:
+            points += [tuple(map(float, p)) for p in edge_points]
+        self.reg.set_corners(points)
         self.auto_corners = self.reg.h is not None
         self._update_found_buttons()
         self._update_instruction()
 
     def discard_found(self) -> None:
         """Back to clicking the four corners by hand."""
+        if self.reg.two_corners is not None:
+            self.set_two_corners(None)
         self.reg.clear_corners()
         self.auto_corners = False
         self._update_found_buttons()
@@ -384,7 +394,7 @@ class PhotoImportDialog(QtWidgets.QDialog):
         self.discard_btn.setVisible(self.top_view and self.auto_corners)
 
     def _on_registration(self) -> None:
-        if self.auto_corners and len(self.reg.corners) != 4:  # cleared, undone or another photo: hand-clicked now
+        if self.auto_corners and len(self.reg.corners) != len(self.reg.ref_points):  # cleared, undone, another photo
             self.auto_corners = False
             self._update_found_buttons()
         self.devices_panel.set_source(self.reg.photo, self.reg.h)
@@ -420,8 +430,10 @@ class PhotoImportDialog(QtWidgets.QDialog):
             if self.reg.two_corners is not None:
                 text = self._two_corner_text() + " " + text
             if self.auto_corners:
-                text = ("The four corners were found from the riser edges: check them on the photo, drag a corner to "
-                        "correct it, or “Discard found corners” to click them by hand. " + text)
+                what = ("The four corners were" if self.reg.two_corners is None else
+                        "Only two corners of the riser are on the photo: they and the side edges (a, b) were")
+                text = (f"{what} found from the riser edges: check them on the photo, drag a point to correct it, or "
+                        "“Discard found corners” to click them by hand. " + text)
         if not (error and text == error):
             text = "Step 1: " + text
         color = "#c00000" if error and text == error else STEP_COLORS[0]
