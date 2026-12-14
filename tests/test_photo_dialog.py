@@ -430,8 +430,10 @@ def test_riser_finder_turn_and_box(app):
     """A drag on the photo turns it (Shift: 15° steps); "Draw box" makes the next drag a box around the riser; the
     corners found are drawn; "Redraw box", "Use these corners", "Cancel"."""
     from quickalignment.ui.riser_finder import RiserFinderDialog
-    from test_riser_edges import REAL_RISER
-    rgb = np.asarray(__import__("PIL.Image", fromlist=["Image"]).open(REAL_PHOTO).convert("RGB"))
+    from test_riser_edges import case, load
+    name = "20261205_174005"  # a photo of the user's, with the box the user drew on it in this window
+    rgb = load(name)
+    user_box, riser, tol = case(name)
     f = RiserFinderDialog(rgb)
     f.resize(1000, 900)
     f.show()
@@ -453,12 +455,12 @@ def test_riser_finder_turn_and_box(app):
     assert f.angle() == pytest.approx(170.0) and f.item.rotation() == pytest.approx(170.0)
     f.set_angle(190.0)  # brought into -180 .. 180
     assert f.angle() == pytest.approx(-170.0)
-    # upright: the riser's top edge along x
-    top = np.degrees(np.arctan2(*(REAL_RISER[1] - REAL_RISER[0])[::-1]))
+    # upright as the user turned it; the user's box
+    top = np.degrees(user_box.angle)
     f.set_angle(-top)
-    scene = [f.item.mapToScene(QtCore.QPointF(x, y)) for x, y in REAL_RISER]
-    x0, y0 = min(p.x() for p in scene) - 6, min(p.y() for p in scene) - 6
-    x1, y1 = max(p.x() for p in scene) + 6, max(p.y() for p in scene) + 6
+    scene = [f.item.mapToScene(QtCore.QPointF(x, y)) for x, y in user_box.corners()]
+    x0, y0 = min(p.x() for p in scene), min(p.y() for p in scene)
+    x1, y1 = max(p.x() for p in scene), max(p.y() for p in scene)
     assert np.degrees(f.box_from_scene(x0, y0, x1, y1).angle) == pytest.approx(top, abs=0.05)  # set to 0.1°
     # Draw box: the drag draws a box, the corners are found and drawn, the drag turns the photo again
     f.box_btn.click()
@@ -466,7 +468,7 @@ def test_riser_finder_turn_and_box(app):
     _mouse_drag(app, f.view, [_vp(f.view, QtCore.QPointF(x0, y0)), _vp(f.view, QtCore.QPointF(x1, y1))])
     angle = f.angle()
     assert f._box_item is not None and f.corners is not None and len(f._marks) == 4
-    assert np.linalg.norm(f.corners - REAL_RISER, axis=1).max() < 2.5  # the box went through screen pixels
+    assert np.linalg.norm(f.corners - riser, axis=1).max() < tol + 1.0  # the box went through screen pixels
     assert not f.box_btn.isChecked() and f.box_btn.text() == "Redraw box" and f.use_btn.isEnabled()
     assert f.result() != QtWidgets.QDialog.Accepted and "Use these corners" in f.status.text()
     # Redraw box: box and corners removed, the next drag draws a box
@@ -481,7 +483,7 @@ def test_riser_finder_turn_and_box(app):
     f.box_btn.click()
     f.view.dragged.emit(x0, y0, x1, y1)
     f.use_btn.click()  # confirmed
-    assert f.result() == QtWidgets.QDialog.Accepted and np.linalg.norm(f.corners - REAL_RISER, axis=1).max() < 2.0
+    assert f.result() == QtWidgets.QDialog.Accepted and np.linalg.norm(f.corners - riser, axis=1).max() < tol
     # a box with no riser: said, nothing to confirm
     g = RiserFinderDialog(np.full((200, 200, 3), 100, np.uint8))
     g.box_btn.click()
@@ -538,19 +540,22 @@ def test_riser_not_all_on_the_photo_two_corner_mode(app, monkeypatch):
     """A box past the photo border on one side: two corners and the side edges found; the photo window takes them in
     its two-corner mode without asking; Discard -> back to the four corners clicked by hand."""
     from quickalignment.ui.riser_finder import RiserFinderDialog
-    from test_riser_edges import REAL_RISER
-    rgb = np.ascontiguousarray(np.asarray(__import__("PIL.Image", fromlist=["Image"]).open(REAL_PHOTO)
-                                          .convert("RGB"))[:450])  # the photo ends across the riser
+    from test_riser_edges import case, load
+    name = "20261205_174005"  # a photo of the user's, with the box the user drew on it in this window
+    user_box, riser, tol = case(name)
+    y1_photo = int(riser[:, 1].max() - 0.3 * np.ptp(riser[:, 1]))
+    rgb = np.ascontiguousarray(load(name)[:y1_photo])  # the photo ends across the riser
+    on = sorted(k for k, (x, y) in enumerate(riser) if y < y1_photo)  # the two corners left on it
     f = RiserFinderDialog(rgb)
-    top = np.degrees(np.arctan2(*(REAL_RISER[1] - REAL_RISER[0])[::-1]))
+    top = np.degrees(user_box.angle)
     f.set_angle(-top)
-    scene = [f.item.mapToScene(QtCore.QPointF(x, y)) for x, y in REAL_RISER]
-    x0, y0 = min(p.x() for p in scene) - 6, min(p.y() for p in scene) - 6
-    x1, y1 = max(p.x() for p in scene) + 6, max(p.y() for p in scene) + 6
+    scene = [f.item.mapToScene(QtCore.QPointF(x, y)) for x, y in user_box.corners()]
+    x0, y0 = min(p.x() for p in scene), min(p.y() for p in scene)
+    x1, y1 = max(p.x() for p in scene), max(p.y() for p in scene)
     f.box_btn.click()
-    f.view.dragged.emit(x0, y0, x1, y1)  # the bottom of the box is off the photo
-    assert f.pair == (0, 1) and len(f.corners) == 2 and len(f.edge_points) == 2 and f.use_btn.isEnabled()
-    assert np.linalg.norm(f.corners - REAL_RISER[:2], axis=1).max() < 2.0
+    f.view.dragged.emit(x0, y0, x1, y1)  # one side of the box is off the photo
+    assert sorted(f.pair) == on and len(f.corners) == 2 and len(f.edge_points) == 2 and f.use_btn.isEnabled()
+    assert np.linalg.norm(f.corners - riser[list(f.pair)], axis=1).max() < tol
     assert "Only two corners" in f.status.text() and len(f._marks) == 4  # 1, 2, a, b
     # the photo window takes them in the two-corner mode
     dlg = PhotoImportDialog(GATING_PLATE, 0.5)
@@ -560,7 +565,7 @@ def test_riser_not_all_on_the_photo_two_corner_mode(app, monkeypatch):
                                                            setattr(finder, "edge_points", f.edge_points), True)[-1])
     assert dlg.find_riser()
     reg = dlg.reg
-    assert reg.two_corners == (0, 1) and len(reg.corners) == 2 and all(it.moved for it in reg.edge_items)
+    assert reg.two_corners == f.pair and len(reg.corners) == 2 and all(it.moved for it in reg.edge_items)
     assert np.allclose(reg.edge_positions(), f.edge_points) and reg.h is not None and dlg.auto_corners
     assert "Only two corners of the riser are on the photo" in dlg.instruction.text()
     dlg.discard_btn.click()

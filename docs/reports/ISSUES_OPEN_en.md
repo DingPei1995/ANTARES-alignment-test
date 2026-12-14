@@ -1,4 +1,4 @@
-# Open issues (as of 2026-12-12)
+# Open issues (as of 2026-12-14)
 
 Chinese version: [`ISSUES_OPEN_zh.md`](ISSUES_OPEN_zh.md)
 
@@ -80,6 +80,8 @@ measurement; **low** = long-term plan or documentation.
   a few degrees of tilt; at an angle 25 µm at 40° with H known.
 - To do: one phone photo of each kind of a plate with known positions (or with devices found by the beam), compare;
   check the lens distortion of the phone at the plate's place in the frame.
+- 2026-12-14 (B12-14): the riser finder (four corners from a box, top view) is now tested on ten real phone photos
+  with the user's boxes; the two-corner mode and the photo at an angle still only on synthetic photos.
 
 ### 26. Riser finder: a substrate over more than half of a riser edge — low
 - Source: E12-12 (section "A substrate over a riser edge").
@@ -88,6 +90,17 @@ measurement; **low** = long-term plan or documentation.
   past it; the program does not notice. The finder and the guide tell the user to check such a side.
 - To do: let the user mark the hidden side in the finder (treated like a side off the photo: two-corner mode from
   the opposite side), or find a rule that also holds on the real photos.
+- 2026-12-14 (B12-14): with the edge nearest the box line, the two real photos with a substrate over a riser edge are
+  within 0.11 mm, because the user's box followed the riser edge; a box drawn on the substrate edge would give that.
+
+### 29. Riser edge: which side of the dark band round it — medium
+- Source: B12-14.
+- State: on top-view phone photos the riser edge is a dark band 20–50 px wide (0.1–0.2 mm): the rounded edge or the
+  gap to the back plate. The finder takes the step nearest the user's box line (one side of the band), the reference
+  corners of B12-14 the bottom of the band; on 20260526_060615 and 20260916_064705 this gives 0.18–0.23 mm. A human
+  clicking the corners meets the same choice.
+- To do: on a plate photo with known positions (devices found by the beam), see which side gives the right
+  positions; then make the finder (and the guide for clicking by hand) take that side.
 
 ### 7. Thickness of the 11-17 test sample — low
 - Source: R11-17 §5.2 (test T9).

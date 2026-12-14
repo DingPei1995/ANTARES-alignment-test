@@ -1,4 +1,4 @@
-# 已经解决的问题（截至 2026-12-12）
+# 已经解决的问题（截至 2026-12-14）
 
 英文版：[`ISSUES_RESOLVED_en.md`](ISSUES_RESOLVED_en.md)
 
@@ -16,6 +16,7 @@
 - **P11-29**：`2026-11-29_photo_registration_memo_zh.md`（英文版 `2026-11-29_photo_registration_memo_en.md`）
 - **M12-12**：`2026-12-12_photo_modes_memo_zh.md`（英文版 `2026-12-12_photo_modes_memo_en.md`）
 - **E12-12**：`2026-12-12_riser_edges_memo_zh.md`（英文版 `2026-12-12_riser_edges_memo_en.md`）
+- **B12-14**：`2026-12-14_riser_box_snap_memo_zh.md`（英文版 `2026-12-14_riser_box_snap_memo_en.md`）
 - config 的说明在 `configs/calibration_*.json` 的 `comment` 字段里，没有单独的报告（11-27 的报告文件不在仓库里，见 ISSUES_OPEN）。
 
 ## 样品台机械参数（旋转轴、SN、ZPS）
@@ -47,6 +48,7 @@
 | 18 | CadCollision 加载 `quickalignment.cadmodel` 的代码丢了，程序打不开 | M11-20 §6 | 已恢复（注：CAD 代码目前不在这个仓库里） | 11-20 |
 | 19 | 光学元件的对焦位置只适用于 95 eV | R11-17 §8 步骤 6 | 程序支持其他光子能量（`configs/optics_vs_hv.json`，agent 工具 `align_photon_energy`、`align_add_optic_hv_point`） | 11-22 |
 | 25 | 从照片上找到的 riser 边缘求角：程序能否自己找到？几条平行边（背板、托轮廓、样品边）中哪条是 riser 的？ | E12-12（原 ISSUES_OPEN #20） | 用户把俯视照片转正，贴着 riser 拖一个方框；每一侧在框线内侧附近的带内取沿全长都直的最强边（中位梯度），再精修；这个带排除了其他平行边。5 块测试托中 4 块精度 0.1–0.5 px，第 5 块在 5 px 内。已加入照片窗口，*Open photo…* 之后弹出（`ui/riser_finder.py`、`alignment/riser_edges.py`）；找到的角可以拖动修正或放弃 | 12-12 |
+| 28 | 12-12 的找角在俯拍手机照片上选错边：riser 周围暗缝的外侧、衬底的边、斜着穿过一条边的线；偏 0.2–1.2 mm，偏离矩形 5–10° 的四边形照样显示为结果 | B12-14（十张照片，用户画的 17 个框） | 每条剖面取离框线最近的台阶（±8 px，框线两侧都算：用户画在边上，常常在边内），稳健拟合直线，四条线必须在 5° 内构成矩形（否则拒绝）。用户的框：≤ 0.15 mm 12 / 17（之前 7 / 17），中位 0.10 mm（之前 0.19）；窗口不变。测试改用用户的照片和框（`tests/data/riser_photos/`） | 12-14（暗带取哪一侧：ISSUES_OPEN #29） |
 | 27 | 比 riser 大的衬底（伸出 riser 边的硅片）被标红为 "outside sample area"，好像放置有错 | 使用者，12-12 | 只有完全不在 riser 上的样品才算问题；伸出 riser 边的显示 "ok; extends past the sample area edge"，不标红（`SampleLayout.notes`；agent：样品信息中的 `notes`） | 12-12 |
 
 ## Capillary 与光学元件

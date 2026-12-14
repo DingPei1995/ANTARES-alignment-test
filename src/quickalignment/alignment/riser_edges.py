@@ -1,22 +1,27 @@
 """Riser corners found from its edges on a plate photo taken from above (no AI; numpy only).
 
-The user turns the photo so that the plate is upright (tab up, its edges about along x and y) and drags a box hugging
-the riser (the sample area). On each side of the box:
+The user turns the photo so that the plate is upright (tab up, its edges about along x and y) and drags a box on the
+riser (the sample area): each box side is the user's guess of a riser edge, a little outside or inside it. On each
+side of the box:
 
-1. straight lines in a band from `OUTSIDE` px outside to `INSIDE` px inside the box line (at the end of the line
-   nearest the box line: a line turned against the side may lie deeper in the middle), within ±`ANGLE`° of it, are
-   scored by the MEDIAN, along their whole length, of the grey-level gradient across them (the same light / dark sense
-   all along). A real edge is straight over its whole length; paint, samples and specks cover only parts of it and do
-   not raise the median. The band leaves out the parallel edges that would otherwise win: the plate outline outside
-   the box, the edges of a large sample further inside;
-2. the strongest line is kept and refined to a fraction of a pixel (the step on profiles across it, ±3 px, robust
-   straight-line fit);
-3. neighbouring lines are intersected: the four corners, in the plate's click order (top left on the tab side,
-   top right, bottom right, bottom left).
+1. profiles across the box line, every `SPACING` px along it (its ends left out: corners, other edges), each give the
+   grey-level step NEAREST the box line within ±`HALF` px, among those at least `NEAR` times the strongest there
+   (either side of the line: users draw on the edge, not always outside it);
+2. the points of the step sense (light -> dark or dark -> light) most of them share are kept and a straight line is
+   fitted to them, robust against paint, wires and samples over the edge (RANSAC, then least squares); a second
+   pass takes the step nearest that line (±4 px) and fits again;
+3. neighbouring lines are intersected, each line is refined between its two corners (the step nearest it, ±3 px) and
+   intersected again: the four corners, in the plate's click order (top left on the tab side, top right, bottom
+   right, bottom left);
+4. the four lines must form a rectangle seen from above: opposite sides parallel and corners square within
+   `SQUARE_DEG`, else the box is refused (a wrong edge was taken).
 
-Tested on six photos (docs/reports/2026-12-12_riser_edges_memo_en.md): with each side of the box 3–12 px outside the
-riser, the corners of 4 of 5 plates within 0.1–0.5 px of those judged right by eye, the fifth within 5 px. The box
-must hug the riser: a riser edge more than `INSIDE` px inside the box line is not looked for.
+Taking the step nearest the user's line, rather than the strongest one near it, keeps the edge the user means: the
+strongest step is often another edge alongside (the outer side of the dark gap round the riser, the back plate
+outline, a substrate edge). Tested on ten phone photos with the 17 boxes the user drew in the window
+(docs/reports/2026-12-14_riser_box_snap_memo_en.md): 12 of 17 within 0.15 mm of the corners judged right (the
+strongest-edge rule used before: 7 of 17); most of the rest differ by which side of the dark band round the riser
+edge is taken (0.05–0.2 mm).
 
 Photos larger than `MAX_SIDE` px are reduced first, so the band keeps the size it was tested with.
 
@@ -36,11 +41,12 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-INSIDE = 25.0  # px (of the photo as analysed), how far inside the box line the edge is looked for
-OUTSIDE = 3.0  # px outside the box line
-ANGLE = 8.0  # degrees either way from the box line (turn error + perspective of a hand-held top view)
+HALF = 8.0  # px (of the photo as analysed): the edge is looked for this far either side of the box line
+NEAR = 0.3  # the step nearest the box line among those at least NEAR x the strongest on the profile
+SPACING = 2.0  # px between profiles along a box side
+MIN_STEP = 0.2  # grey levels per px: a profile with no step stronger than this has no edge
+SQUARE_DEG = 5.0  # opposite sides parallel and corners square within this (perspective of a hand-held top view)
 MAX_SIDE = 2400  # px, longer photos are reduced by an integer factor first
-SAME_EDGE = 6.0  # px: lines this close to a better one (in the middle) are the same edge
 
 
 # -- image -----------------------------------------------------------------------------------------------------------
@@ -72,13 +78,15 @@ class GreyImage:
         self.gy, self.gx = np.gradient(self.g)
 
     def step_across(self, p, n, half: float, step: float = 0.5):
-        """Offset along n of the step nearest p among those at least 0.3 of the strongest within ±half; None if
+        """Offset along n of the step nearest p among those at least NEAR of the strongest within ±half; None if
         flat or at the end of the profile."""
         s = np.arange(-half, half + step, step)
         d = np.gradient(_sample(self.g, p[0] + s * n[0], p[1] + s * n[1]), step)
         a = np.abs(d)
         i = int(np.argmax(a))
-        peaks = [j for j in range(1, len(d) - 1) if a[j] >= a[j - 1] and a[j] >= a[j + 1] and a[j] >= 0.3 * a[i]]
+        if a[i] < MIN_STEP:
+            return None
+        peaks = [j for j in range(1, len(d) - 1) if a[j] >= a[j - 1] and a[j] >= a[j + 1] and a[j] >= NEAR * a[i]]
         if not peaks:
             return None
         i = min(peaks, key=lambda j: abs(s[j]))
@@ -153,42 +161,66 @@ def _on_photo(img: GreyImage, x, y, margin: float = 2.0) -> np.ndarray:
     return (x >= margin) & (x <= cols - 1 - margin) & (y >= margin) & (y <= rows - 1 - margin)
 
 
-def _side_line(img: GreyImage, box: Box, side: int):
-    """The strongest straight edge near one side of the box (0 top, 1 right, 2 bottom, 3 left): (point, direction)."""
-    if side in (0, 2):
-        along, perp, length = box.e1, box.e2, box.w
-        base = box.c + (-1 if side == 0 else 1) * box.h / 2 * box.e2
-        inward = 1.0 if side == 0 else -1.0
-    else:
-        along, perp, length = box.e2, box.e1, box.h
-        base = box.c + (1 if side == 1 else -1) * box.w / 2 * box.e1
-        inward = -1.0 if side == 1 else 1.0
-    t = np.linspace(-0.4 * length, 0.4 * length, 80)
-    th0 = np.arctan2(along[1], along[0])
-    best = None
-    for da in np.radians(np.arange(-ANGLE, ANGLE + 1e-9, 0.5)):
-        a = th0 + da
-        u = np.array([np.cos(a), np.sin(a)])
-        n = np.array([-u[1], u[0]])
-        # the band holds for the end of the line nearest the box line: a line turned against the side can lie deeper
-        # in the middle, by what its turn explains (half the side length x tan), not a line parallel to the side
-        deeper = 0.5 * length * abs(np.tan(da))
-        offs = np.arange(-OUTSIDE + deeper, INSIDE + deeper + 1e-9, 1.0) * inward
-        px = base[0] + offs[:, None] * perp[0] + t[None, :] * u[0]
-        py = base[1] + offs[:, None] * perp[1] + t[None, :] * u[1]
-        g = _sample(img.gx, px, py) * n[0] + _sample(img.gy, px, py) * n[1]
-        on = _on_photo(img, px, py)  # only the part of the line on the photo counts (a box may go past its border)
-        g = np.where(on, g, np.nan)
-        enough = on.sum(axis=1) >= 20
-        if not enough.any():
+def _near_points(img: GreyImage, a, b, half: float, margin: float):
+    """On profiles across a -> b (every SPACING px, ends left out), the step nearest the line within ±half
+    (GreyImage.step_across); profiles off the photo left out (a box may go past its border). Only the points of the
+    step sense most of them share (light -> dark or dark -> light: the edge's, not paint or samples over it)."""
+    L = np.hypot(*(b - a))
+    u = (b - a) / L
+    n = np.array([-u[1], u[0]])
+    pts, sense = [], []
+    for t in np.arange(margin * L, (1 - margin) * L, SPACING):
+        p = a + t * u
+        if not _on_photo(img, *(p + half * n), margin=3.0) or not _on_photo(img, *(p - half * n), margin=3.0):
             continue
-        score = np.where(enough, np.abs(np.nanmedian(np.where(enough[:, None], g, 0.0), axis=1)), 0.0)
-        k = int(np.argmax(score))
-        if best is None or score[k] > best[0]:
-            best = (score[k], np.array([px[k, 40], py[k, 40]]), u)
-    if best is None or best[0] <= 0:
+        off = img.step_across(p, n, half)
+        if off is None:
+            continue
+        q = p + off * n
+        pts.append(q)
+        sense.append(np.sign(_sample(img.gx, q[0], q[1]) * n[0] + _sample(img.gy, q[0], q[1]) * n[1]))
+    pts, sense = np.array(pts).reshape(-1, 2), np.array(sense)
+    same = sense == (1.0 if sense.sum() >= 0 else -1.0)
+    return pts[same] if same.sum() >= 8 else pts
+
+
+def _edge_near(img: GreyImage, a, b, half: float = HALF, margin: float = 0.08):
+    """The straight edge nearest the guide a -> b (a box side): the step nearest the guide on profiles across it
+    (±half), robust line fit; again with ±4 px across that line. (point, direction), or None if too few points."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    for h in (half, 4.0):
+        pts = _near_points(img, a, b, h, margin)
+        if len(pts) < 8:
+            return None
+        c, u = _robust_line(pts, tol=1.5)
+        a, b = c + ((a - c) @ u) * u, c + ((b - c) @ u) * u  # the guide for the next pass: the line found
+    return c, u
+
+
+def _side_line(img: GreyImage, box: Box, side: int):
+    """The edge nearest one side of the box (0 top, 1 right, 2 bottom, 3 left): (point, direction)."""
+    q = box.corners()
+    line = _edge_near(img, q[side], q[(side + 1) % 4])
+    if line is None:
         raise ValueError("no straight edge found along a side of the box")
-    return best[1], best[2]
+    return line
+
+
+def _between(u1, u2) -> float:
+    """Angle (degrees, 0..90) between two line directions."""
+    d = (np.degrees(np.arctan2(u1[1], u1[0])) - np.degrees(np.arctan2(u2[1], u2[0]))) % 180.0
+    return min(d, 180.0 - d)
+
+
+def _check_rectangle(lines: dict) -> None:
+    """The lines found ({side: (point, direction)}, sides 0 top .. 3 left) must be those of a rectangle seen from
+    above: opposite sides parallel, neighbouring sides square, within SQUARE_DEG."""
+    off = [_between(lines[s][1], lines[s + 2][1]) for s in (0, 1) if s in lines and s + 2 in lines]
+    off += [abs(90.0 - _between(lines[s][1], lines[(s + 1) % 4][1])) for s in range(4)
+            if s in lines and (s + 1) % 4 in lines]
+    worst = max(off, default=0.0)
+    if worst > SQUARE_DEG:
+        raise ValueError(f"the edges found do not form a rectangle ({worst:.1f}° off): one is not a riser edge")
 
 
 def _refine(img: GreyImage, a, b, inside, half: float = 3.0, spacing: float = 2.0):
@@ -216,11 +248,18 @@ def riser_corners(rgb: np.ndarray, box: Box) -> np.ndarray:
     """The four riser corners (px of the photo) from a box drawn around it on the photo turned upright, in the
     plate's click order: top left (tab side), top right, bottom right, bottom left. ValueError if no edges are
     found."""
+    img, b, f = _analysed(rgb, box)
+    return _four_corners(img, b) * f  # pixel i of the reduced photo is pixel f * i of the photo
+
+
+def _analysed(rgb: np.ndarray, box: Box):
+    """The photo as analysed (reduced by an integer factor f if larger than MAX_SIDE), the box on it, and f."""
     rows, cols = rgb.shape[:2]
     f = max(1, int(np.ceil(max(rows, cols) / MAX_SIDE)))
-    small = rgb[::f, ::f] if f > 1 else rgb
-    img = GreyImage(small)
-    b = box.scaled(1.0 / f)
+    return GreyImage(rgb[::f, ::f] if f > 1 else rgb), box.scaled(1.0 / f), f
+
+
+def _four_corners(img: GreyImage, b: Box) -> np.ndarray:
     lines = [_side_line(img, b, side) for side in range(4)]
     q = np.array([_intersect(lines[i - 1], lines[i]) for i in range(4)])
     inside = q.mean(axis=0)
@@ -228,13 +267,18 @@ def riser_corners(rgb: np.ndarray, box: Box) -> np.ndarray:
     for i in range(4):
         line = _refine(img, q[i], q[(i + 1) % 4], inside)
         refined.append(line if line is not None else lines[i])
+    _check_rectangle(dict(enumerate(refined)))
     q = np.array([_intersect(refined[i - 1], refined[i]) for i in range(4)])
-    # the corners must lie near the box (a wrong edge would put them far away)
+    _check_near_box(q, b)
+    return q
+
+
+def _check_near_box(q, b: Box) -> None:
+    """The corners must lie near the box (a wrong edge would put them far away)."""
     local = np.c_[(q - b.c) @ b.e1, (q - b.c) @ b.e2]
-    slack = 2 * OUTSIDE + 5 + 0.5 * max(b.w, b.h) * np.tan(np.radians(ANGLE))
+    slack = 2 * HALF + 5
     if np.any(np.abs(local[:, 0]) > b.w / 2 + slack) or np.any(np.abs(local[:, 1]) > b.h / 2 + slack):
         raise ValueError("the edges found do not form the riser inside the box")
-    return q * f  # pixel i of the reduced photo is pixel f * i of the photo
 
 
 def cut_sides(box: Box, shape) -> list[int]:
@@ -284,11 +328,13 @@ def find_riser(rgb: np.ndarray, box: Box) -> RiserFound:
     if len(cut) > 1:
         raise ValueError("the box goes past the photo on more than one side: at least two corners of the riser must "
                          "be on the photo")
-    missing = cut[0]
-    rows, cols = rgb.shape[:2]
-    f = max(1, int(np.ceil(max(rows, cols) / MAX_SIDE)))
-    img = GreyImage(rgb[::f, ::f] if f > 1 else rgb)
-    b = box.scaled(1.0 / f)
+    img, b, f = _analysed(rgb, box)
+    corners, pair, points = _two_corners(img, b, cut[0])
+    return RiserFound(corners * f, pair, points * f)
+
+
+def _two_corners(img: GreyImage, b: Box, missing: int):
+    """Side `missing` of the box all off the photo: the two corners on it and a point on each side edge from them."""
     near = (missing + 2) % 4  # the side between the two corners on the photo
     sa, sb = (near - 1) % 4, (near + 1) % 4  # the side edges from its two ends
     lines = {s: _side_line(img, b, s) for s in (sa, near, sb)}
@@ -307,15 +353,13 @@ def find_riser(rgb: np.ndarray, box: Box) -> RiserFound:
         if reach < 15:
             raise ValueError("a side edge of the riser is hardly on the photo")
         refined[s] = (_refine(img, c, c + reach * d, b.c) or lines[s], reach)
+    _check_rectangle({sa: refined[sa][0], near: ln, sb: refined[sb][0]})
     c1, c2 = _intersect(refined[sa][0], ln), _intersect(ln, refined[sb][0])
     points = []
     for s, c in ((sa, c1), (sb, c2)):
         line, reach = refined[s]
         d = inward(line, c)
         points.append(c + 0.75 * reach * d)
-    local = np.c_[(np.array([c1, c2]) - b.c) @ b.e1, (np.array([c1, c2]) - b.c) @ b.e2]
-    slack = 2 * OUTSIDE + 5 + 0.5 * max(b.w, b.h) * np.tan(np.radians(ANGLE))
-    if np.any(np.abs(local[:, 0]) > b.w / 2 + slack) or np.any(np.abs(local[:, 1]) > b.h / 2 + slack):
-        raise ValueError("the edges found do not form the riser inside the box")
+    _check_near_box(np.array([c1, c2]), b)
     first = (missing + 2) % 4  # c1 is corner `near` of the click order: corner k joins sides k - 1 and k
-    return RiserFound(np.array([c1, c2]) * f, (first, (first + 1) % 4), np.array(points) * f)
+    return np.array([c1, c2]), (first, (first + 1) % 4), np.array(points)

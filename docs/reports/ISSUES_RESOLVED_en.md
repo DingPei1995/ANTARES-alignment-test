@@ -1,4 +1,4 @@
-# Resolved issues (as of 2026-12-12)
+# Resolved issues (as of 2026-12-14)
 
 Chinese version: [`ISSUES_RESOLVED_zh.md`](ISSUES_RESOLVED_zh.md)
 
@@ -17,6 +17,7 @@ File abbreviations:
 - **P11-29**: `2026-11-29_photo_registration_memo_en.md` (Chinese: `_zh.md`)
 - **M12-12**: `2026-12-12_photo_modes_memo_en.md` (Chinese: `_zh.md`)
 - **E12-12**: `2026-12-12_riser_edges_memo_en.md` (Chinese: `_zh.md`)
+- **B12-14**: `2026-12-14_riser_box_snap_memo_en.md` (Chinese: `_zh.md`)
 - The configurations are described in the `comment` field of `configs/calibration_*.json`; there is no separate report
   for them (the 11-27 report file is not in the repository, see ISSUES_OPEN).
 
@@ -49,6 +50,7 @@ File abbreviations:
 | 18 | The code loading `quickalignment.cadmodel` was lost, CadCollision did not start | M11-20 §6 | restored (note: the CAD code is not in this repository now) | 11-20 |
 | 19 | The focus positions of the optics only held at 95 eV | R11-17 §8 step 6 | the program supports other photon energies (`configs/optics_vs_hv.json`, agent tools `align_photon_energy`, `align_add_optic_hv_point`) | 11-22 |
 | 25 | Riser corners from its edges found on the photo: could the program find them, and which of several parallel edges (back plate, plate outline, sample edges) is the riser's? | E12-12 (was ISSUES_OPEN #20) | the user turns the top-view photo upright and drags a box hugging the riser; on each side the strongest edge straight along its whole length (median gradient) in a band just inside the box line, refined; the band leaves out the other parallel edges. 4 of 5 test plates to 0.1–0.5 px, the fifth within 5 px. In the photo window after *Open photo…* (`ui/riser_finder.py`, `alignment/riser_edges.py`); the corners can be dragged or discarded | 12-12 |
+| 28 | The riser finder of 12-12 took the wrong edge on top-view phone photos: the outer side of the dark gap round the riser, a substrate edge, a line slanting across an edge; 0.2–1.2 mm off, quadrilaterals 5–10° from a rectangle shown as found | B12-14 (ten photos, the user's 17 boxes) | the step nearest the box line on each profile (±8 px, either side: users draw on the edge, often inside it), robust line fit, and the four lines must form a rectangle within 5° (else refused). The user's boxes: ≤ 0.15 mm 12 / 17 (before 7 / 17), median 0.10 mm (before 0.19); the window unchanged. Tests now on the user's photos and boxes (`tests/data/riser_photos/`) | 12-14 (which side of the dark band: ISSUES_OPEN #29) |
 | 27 | A substrate larger than the riser (a wafer hanging past its edge) was marked red, "outside sample area", as if the placement were wrong | owner, 12-12 | only a sample not on the riser at all is a problem; one hanging past its edge shows "ok; extends past the sample area edge", not red (`SampleLayout.notes`; agent: `notes` in the sample info) | 12-12 |
 
 ## Capillary and optics
