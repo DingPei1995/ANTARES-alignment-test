@@ -94,3 +94,52 @@ def test_main_window_saves_and_restores_the_photos(monkeypatch, tmp_path):
     assert len(photo_cache().of_kind(PLATE, STANDARD_PLATE.key, registered=True)) == 1
     assert "1 photo(s)" in win.statusBar().currentMessage()
     win.close()
+
+
+def test_plate_photo_on_the_riser_in_stage_and_optics(monkeypatch, tmp_path):
+    """Stage & Optics: a registered plate photo can be laid on the riser (tick box, off by default, grey without
+    a photo); the samples are then outlined on it."""
+    import quickalignment.ui.main_window as app_module
+    from matplotlib.image import AxesImage
+    from quickalignment.core.calibration import CalibrationStore
+    from quickalignment.core.geometry import STANDARD_PLATE
+    from quickalignment.core.schematic import plate_to_axes
+    from quickalignment.ui.photo_cache import photo_cache
+    from test_photo import PHOTO_CORNERS, synthetic_photo
+    from quickalignment.ui.photo_dialog import PhotoImportDialog
+
+    monkeypatch.setattr(app_module, "ask_setup", lambda *a, **k: (STANDARD_PLATE, "zone plate + OSA"))
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])  # noqa: F841 (kept alive)
+    win = app_module.MainWindow(store=CalibrationStore(tmp_path / "configs"))
+    st = win.stage
+    assert not st.photo_check.isEnabled() and not st.photo_check.isChecked()
+    assert "No registered plate photo" in st.photo_check.toolTip()
+    st.update_view()
+    assert not st._plane[0].get_images()
+    # a photo registered in the Samples tab
+    img, _ = synthetic_photo()
+    path = tmp_path / "plate.png"
+    from PIL import Image
+    Image.fromarray(img).save(path)
+    dlg = PhotoImportDialog(STANDARD_PLATE, 0.5)
+    assert dlg.load_photo(str(path))
+    dlg.set_corners(PHOTO_CORNERS)
+    dlg.done(0)
+    st.update_view()
+    assert st.photo_check.isEnabled() and not st._plane[0].get_images()  # off by default
+    st.photo_check.setChecked(True)  # draws again
+    im, = st._plane[0].get_images()
+    assert isinstance(im, AxesImage) and "plate.png" in st._plane[0].get_title()
+    photo = st.plate_photo()
+    assert photo.valid.any()
+    # the photo sits on the riser: its extent is the riser in plate mm, mapped as the plate is drawn
+    u0, v0, u1, v1 = STANDARD_PLATE.riser_bounds()
+    assert photo.extent == pytest.approx((u0, u1, v0, v1), abs=0.06)
+    t = plate_to_axes(st.model(), st.motors.value())
+    c = st.model().config
+    q = st.model().stage_frame(st.motors.value(), 1.0, 2.0)
+    assert t.transform([1.0, 2.0]) == pytest.approx((c.st0 - q[0], c.sz0 - q[1]))
+    photo_cache().clear()
+    st.update_view()
+    assert not st.photo_check.isEnabled() and not st._plane[0].get_images()
+    win.close()

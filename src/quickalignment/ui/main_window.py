@@ -169,10 +169,11 @@ class MainWindow(QtWidgets.QMainWindow):
             return f" (photos not kept: {exc})"
         return "" if folder is None else f"; photos kept {KEEP_DAYS:g} days in {folder.name}"
 
-    @staticmethod
-    def restore_photos(path: str) -> str:
-        """Photos saved with the session come back among the recent photos. Returns a note for the status bar."""
+    def restore_photos(self, path: str) -> str:
+        """Photos saved with the session come back among the recent photos (and for the photo on the riser in
+        Stage & Optics). Returns a note for the status bar."""
         n = photo_cache().restore_photos(path)
+        self.stage.refresh_photo_choice()
         return f"; {n} photo(s) from {photo_folder(path).name} among the recent photos" if n else ""
 
     def save_session(self) -> None:
