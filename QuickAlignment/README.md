@@ -135,7 +135,11 @@ Positions here are **absolute motor values** (ST, SZ, SN, …, optic).
   [`docs/correction_buttons_en.md`](../docs/correction_buttons_en.md).
 - schematic: top view (plate orientation, analyzer and its focal plane, beam, optic with its position and the
   position needed for focus) and the sample plane in front view (SRn rotation; beam spot, analyzer focus and
-  SRn axis with a legend in the same colours; axes in absolute ST / SZ)
+  SRn axis with a legend in the same colours; axes in absolute ST / SZ). *Plate photo on the riser* (under the
+  schematic, off by default, grey when there is none) lays the plate photo registered last for this plate (in this
+  run, or kept with the session opened) on the riser: the whole riser, or the part of it the photo shows, resampled
+  with the corners clicked on it, the samples outlined on it, to see where each sample and device drawn is on the
+  photo
 
 ![Stage & Optics tab](docs/images/guide/stage_tab.png)
 
