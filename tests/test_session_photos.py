@@ -320,3 +320,91 @@ def test_plate_photo_on_the_riser_in_stage_and_optics(monkeypatch, tmp_path):
     st.update_view()
     assert not st.photo_check.isEnabled() and not st._plane[0].get_images()
     win.close()
+
+
+# -- sessions without photos: saved and read exactly as before ---------------------------------------------------
+OLD_SESSION = ROOT / "tests" / "data" / "session_2026-12-01_gating_D1.json"
+
+
+def test_session_without_photos_core(tmp_path):
+    """A session file made before the photos (or without any photo) reads and writes as before: same keys, same
+    content, no photo folder, no warning. A plain layout file (no "layout" key) too."""
+    old = json.loads(OLD_SESSION.read_text())
+    s = Session.load(OLD_SESSION)
+    assert s.photos == [] and s.riser_photo is None and s.warnings == []
+    path = tmp_path / "again.json"
+    s.save(path)
+    assert json.loads(path.read_text()) == old  # nothing added
+    assert not photo_folder(path).exists()
+    assert store_photos(path, []) == [] and not photo_folder(path).exists()
+    plain = tmp_path / "layout.json"
+    plain.write_text(json.dumps(old["layout"]))
+    p = Session.load(plain)
+    assert p.layout.to_dict() == s.layout.to_dict() and p.photos == [] and p.riser_photo is None
+
+
+def test_session_without_photos_agent(alignment, tmp_path):
+    a = alignment()
+    loaded = a.load_session(str(OLD_SESSION))
+    assert loaded["photos_restored"] == [] and "photo_warnings" not in loaded and loaded["photos"] == []
+    assert loaded["samples"]  # the samples of the file
+    out = a.save_session(str(tmp_path / "agent.json"))
+    assert "photos" not in out and out["riser_photo_in_file"] is False and "photos_not_saved" not in out
+    data = json.loads((tmp_path / "agent.json").read_text())
+    assert set(data) == {"layout", "motors"} and not photo_folder(tmp_path / "agent.json").exists()
+    assert data["layout"] == json.loads(OLD_SESSION.read_text())["layout"]
+    # a photo registered without its file (corners read on an image in the chat): not saved, said so
+    b = alignment()
+    b.start("gating", "capillary")
+    b.register_photo(REAL_CORNERS, image_size=[700, 800])
+    out = b.save_session(str(tmp_path / "nofile.json"))
+    assert out["photos_not_saved"]["photo_ids"] and out["riser_photo_in_file"] is False
+    assert set(json.loads((tmp_path / "nofile.json").read_text())) == {"layout", "motors"}
+    assert b.load_session(str(tmp_path / "nofile.json"))["photos_restored"] == []
+
+
+def test_session_without_photos_main_window(monkeypatch, tmp_path):
+    """QuickAlignment's windows: Open, Save and Save as sample configuration of a session made without photos."""
+    from quickalignment.ui.photo_cache import photo_cache
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])  # noqa: F841 (kept alive)
+    win = _window(monkeypatch, tmp_path, GATING_PLATE)
+    old = json.loads(OLD_SESSION.read_text())
+    copy = tmp_path / "old.json"
+    shutil.copy(OLD_SESSION, copy)
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", lambda *a, **k: (str(copy), ""))
+    win.open_session()
+    msg = win.statusBar().currentMessage()
+    assert msg == f"Loaded {copy}"  # no photo note, no warning
+    assert [s.name for s in win.editor.layout_model.samples] == [s["name"] for s in old["layout"]["samples"]]
+    assert not win.stage.photo_check.isEnabled() and photo_cache().photos == []
+    win.save_session()  # to the same file
+    assert win.statusBar().currentMessage() == f"Saved {copy}"
+    data = json.loads(copy.read_text())
+    assert set(data) == {"layout", "motors"} and data["layout"] == old["layout"]
+    assert not photo_folder(copy).exists()
+    # a new file
+    path = tmp_path / "new.json"
+    win._path = None
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a, **k: (str(path), ""))
+    win.save_session()
+    assert set(json.loads(path.read_text())) == {"layout", "motors"} and not photo_folder(path).exists()
+    # Save as sample configuration… (Quick sample rotation) without photos
+    panel, st = win.quick_rotation, win.stage
+    model, cal = panel.model(), st.calibration()
+    point = (1.2, 3.0, model.plate.total_thickness + 0.31)
+    m = model.motors_for_target(*point, srn=120, srz=0)
+    panel.measured.set_value(m)
+    panel.measured_optic.setValue(cal.position_for_focus(model, model.beam_position(m, *point)))
+    found = tmp_path / "found.json"
+    monkeypatch.setattr(win, "ask_found_sample", lambda default: ("Flake", True))
+    monkeypatch.setattr(win, "ask_save_path", lambda default: str(found))
+    assert win.save_found_sample() == str(found)
+    data = json.loads(found.read_text())
+    assert set(data) == {"layout", "motors"} and not photo_folder(found).exists()
+    assert "photos kept" not in win.statusBar().currentMessage()
+    assert Session.load(found).layout.samples[-1].name == "Flake"
+    # a folder next to a session without photos, not saved by QuickAlignment: left alone, nothing restored
+    (tmp_path / "old_photos").mkdir()
+    win.open_session()
+    assert win.statusBar().currentMessage() == f"Loaded {copy}" and (tmp_path / "old_photos").exists()
+    win.close()
