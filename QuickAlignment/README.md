@@ -141,6 +141,8 @@ Positions here are **absolute motor values** (ST, SZ, SN, …, optic).
   with the corners clicked on it, the samples outlined on it, to see where each sample and device drawn is on the
   photo
 
+![Sample plane with the plate photo on the riser](docs/images/guide/stage_photo_riser.png)
+
 ![Stage & Optics tab](docs/images/guide/stage_tab.png)
 
 ### Rotate sample tab
