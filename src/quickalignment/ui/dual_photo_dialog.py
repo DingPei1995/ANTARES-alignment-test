@@ -45,8 +45,8 @@ RESULT_COLUMNS = ["Name", "x (mm)", "y (mm)", "L (mm)", "W (mm)", "H (mm)", "H s
 NAME, H_COL, HSRC_COL, DEV_COL = 0, 5, 6, 7
 SAME_BOX = 0.5
 DRAW_STEP = 0.05
-RULER_HEIGHTS = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0)
-RULER_LABELS = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0)
+RULER_HEIGHTS = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0)
+RULER_LABELS = (0.0, 1.0, 2.0, 3.0, 4.0)
 
 
 class DualPhotoImportDialog(QtWidgets.QDialog):
@@ -535,19 +535,40 @@ class DualPhotoImportDialog(QtWidgets.QDialog):
             line_item.setAcceptedMouseButtons(Qt.NoButton)
             self._ruler_overlay2.append(line_item)
             if is_active:
+                # Unit normal perpendicular to the epipolar ruler so labels stay clear of the line and each other
+                dv = pts[-1] - pts[0]
+                dn = float(np.hypot(dv[0], dv[1]))
+                nx, ny = (-dv[1] / dn, dv[0] / dn) if dn > 1e-6 else (0.0, -1.0)
+                if ny > 0:  # prefer placing labels above the line first
+                    nx, ny = -nx, -ny
+                label_idx = 0
                 for h_tick, (tx, ty) in zip(RULER_HEIGHTS, pts):
-                    dot = self.reg2.photo_scene.addEllipse(-3, -3, 6, 6, cosmetic_pen(color, 1.5),
+                    is_major = h_tick in RULER_LABELS
+                    r = 3.2 if is_major else 1.8
+                    dot = self.reg2.photo_scene.addEllipse(-r, -r, 2 * r, 2 * r, cosmetic_pen(color, 1.4),
                                                            QtGui.QBrush(color))
                     dot.setFlag(QtWidgets.QGraphicsItem.ItemIgnoresTransformations)
                     dot.setPos(tx, ty)
                     dot.setZValue(16)
                     dot.setAcceptedMouseButtons(Qt.NoButton)
                     self._ruler_overlay2.append(dot)
-                    if h_tick in RULER_LABELS:
-                        txt = self.reg2.photo_scene.addSimpleText(f"{h_tick:g} mm")
+                    if is_major:
+                        side = 1.0 if label_idx % 2 == 0 else -1.0
+                        label_idx += 1
+                        txt = self.reg2.photo_scene.addSimpleText(f"{h_tick:g} mm" if h_tick == RULER_LABELS[-1] else f"{h_tick:g}")
+                        font = txt.font()
+                        font.setPointSize(max(7, font.pointSize() - 1))
+                        font.setBold(True)
+                        txt.setFont(font)
                         txt.setFlag(QtWidgets.QGraphicsItem.ItemIgnoresTransformations)
                         txt.setBrush(QtGui.QBrush(color))
-                        txt.setPos(tx + 4, ty - 6)
+                        # Offset in screen pixels via a child/parent or transform-independent offset
+                        br = txt.boundingRect()
+                        txt.setPos(tx, ty)
+                        txt.setTransform(QtGui.QTransform.fromTranslate(
+                            side * 12.0 * nx - 0.5 * br.width(),
+                            side * 14.0 * ny - 0.5 * br.height(),
+                        ))
                         txt.setZValue(16)
                         txt.setAcceptedMouseButtons(Qt.NoButton)
                         self._ruler_overlay2.append(txt)

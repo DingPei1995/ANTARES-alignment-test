@@ -416,13 +416,62 @@ def finder_shot(app, rgb, corners, name: str, margin: float = 8.0) -> None:
     finder.close()
 
 
+def _render_uhv_chamber_photo(plate, cam: np.ndarray, size: tuple[int, int],
+                              sample: tuple[float, float, float, float, float]) -> np.ndarray:
+    """Render a clean, shaded 3D UHV-chamber view of `plate` (with wobble-stick jaw gripping the tab and a cleaved
+    crystal block `(u0, v0, u1, v1, H)` on the riser) projected exactly through `cam` for the dual-photo guide."""
+    from PIL import Image, ImageDraw
+    cols, rows = size
+    im = Image.new("RGB", (cols, rows), (28, 32, 38))
+    draw = ImageDraw.Draw(im)
+
+    def proj(pts3d):
+        from quickalignment.alignment.photo import project
+        q = project(cam, pts3d)
+        return [(float(x), float(y)) for x, y in q]
+
+    def draw_box(u0, v0, u1, v1, w0, w1, c_top, c_side_x, c_side_y, outline=(45, 50, 58)):
+        # Order faces back-to-front by centroid depth along camera optical axis (row 2 of cam)
+        faces = [
+            ([(u0, v0, w0), (u1, v0, w0), (u1, v1, w0), (u0, v1, w0)], (60, 64, 70)),
+            ([(u0, v0, w0), (u1, v0, w0), (u1, v0, w1), (u0, v0, w1)], c_side_y),
+            ([(u0, v1, w0), (u1, v1, w0), (u1, v1, w1), (u0, v1, w1)], c_side_y),
+            ([(u0, v0, w0), (u0, v1, w0), (u0, v1, w1), (u0, v0, w1)], c_side_x),
+            ([(u1, v0, w0), (u1, v1, w0), (u1, v1, w1), (u1, v0, w1)], c_side_x),
+            ([(u0, v0, w1), (u1, v0, w1), (u1, v1, w1), (u0, v1, w1)], c_top),
+        ]
+        # Painter's algorithm sorted by descending mean depth (cam[2] . [X, 1])
+        def depth(pts):
+            a = np.asarray(pts, float)
+            return float((np.c_[a, np.ones(len(a))] @ cam[2]).mean())
+        for pts, col in sorted(faces, key=lambda f: depth(f[0]), reverse=True):
+            draw.polygon(proj(pts), fill=col, outline=outline)
+
+    # Back plate (main body) and neck
+    bw, bh, base, top = plate.width / 2, plate.height / 2, plate.base_thickness, plate.total_thickness
+    draw_box(-bw, -bh, bw, bh, 0.0, base, (132, 136, 142), (88, 92, 98), (96, 100, 106))
+    nw = plate.neck_width / 2
+    draw_box(-nw, bh, nw, bh + plate.neck_height, 0.0, base, (124, 128, 134), (82, 86, 92), (90, 94, 100))
+    # Wobble stick clamp gripping the top tab (occludes the tab, just like in UHV)
+    draw_box(-5.2, bh + plate.neck_height - 0.3, 5.2, bh + plate.neck_height + plate.tab_height + 2.5,
+             -1.5, base + 2.6, (72, 76, 84), (54, 58, 66), (60, 64, 72), outline=(35, 38, 44))
+    # Raised riser block
+    ru0, rv0, ru1, rv1 = plate.riser_bounds()
+    draw_box(ru0, rv0, ru1, rv1, base, top, (176, 178, 182), (112, 116, 122), (126, 130, 136))
+    # Cleaved crystal sample (dark metallic top surface, bright silver-paste / side walls)
+    su0, sv0, su1, sv1, sh = sample
+    draw_box(su0, sv0, su1, sv1, top, top + sh, (58, 72, 96), (138, 134, 124), (118, 114, 104), outline=(30, 35, 45))
+    return np.asarray(im)
+
+
 def photo_mode_shots(app) -> None:
-    """Samples from a photo: the question asked first, a top view showing two riser corners only (synthetic photo
-    of the tests), and a photo at an angle (the gating plate photo: riser corners, then plate corners paired)."""
+    """Samples from a photo: the 3-choice question asked first, top-view riser finder, two-corner mode,
+    upgraded 7-DOF oblique photo with live height parallax & 3D prism, and Phase 2 dual-photo height measurement."""
     from quickalignment.core.geometry import GATING_PLATE
-    from quickalignment.alignment.photo import apply_homography, reference_points_3d
-    from quickalignment.ui.photo_dialog import PhotoImportDialog
-    from quickalignment.ui.plate_editor import top_view_question
+    from quickalignment.alignment.photo import apply_homography, project, reference_points_3d
+    from quickalignment.ui.dual_photo_dialog import DualPhotoImportDialog
+    from quickalignment.ui.photo_dialog import NAME, PhotoImportDialog
+    from quickalignment.ui.plate_editor import photo_mode_question
 
     sys.path.insert(0, str(HERE / "tests"))
     from test_photo_dialog import REAL_CORNERS, REAL_PHOTO, _top_view_photo
@@ -431,7 +480,7 @@ def photo_mode_shots(app) -> None:
     def read_rgb(path):
         return PILImage.open(path).convert("RGB")
 
-    box, _, _ = top_view_question()
+    box, *_ = photo_mode_question()
     box.show()
     save(box, "photo_question", app)
     box.close()
@@ -466,18 +515,75 @@ def photo_mode_shots(app) -> None:
     two.close()
 
     angle = PhotoImportDialog(GATING_PLATE, 0.525, top_view=False)
-    angle.resize(1400, 760)
+    angle.resize(1400, 820)
     angle.show()
     angle.load_photo(str(REAL_PHOTO))
     angle.file_label.setText(REAL_PHOTO.name)
     angle.set_corners(REAL_CORNERS)
     others = [xyz for _, xyz in reference_points_3d(GATING_PLATE)[4:8]]
     angle.reg.set_pairs(list(zip(others, [(92, 203), (617, 333), (330, 68), (455, 80)])))
+    angle.add_box(-1.85, -0.95, 5.5, 6.75)
+    angle.table.item(0, NAME).setText("SampleA")
+    angle.table.clearSelection()
     settle(app)
     angle.reg.photo_view.fit()
     angle.reg.plate_view.fit()
     save(angle, "photo_angle", app)
     angle.close()
+
+    # Phase 2: Two chamber photos (measure unknown height H = 1.85 mm after cleaving, wobble stick hiding tab)
+    def make_cam(f, cx, cy, pitch, yaw, roll, z0):
+        rx, ry, rz = np.radians([pitch, yaw, roll])
+        Rx = np.array([[1, 0, 0], [0, np.cos(rx), -np.sin(rx)], [0, np.sin(rx), np.cos(rx)]])
+        Ry = np.array([[np.cos(ry), 0, np.sin(ry)], [0, 1, 0], [-np.sin(ry), 0, np.cos(ry)]])
+        Rz = np.array([[np.cos(rz), -np.sin(rz), 0], [np.sin(rz), np.cos(rz), 0], [0, 0, 1]])
+        R = Rz @ Ry @ Rx @ np.diag([1.0, -1.0, -1.0])
+        K = np.array([[f, 0.0, cx], [0.0, f, cy], [0.0, 0.0, 1.0]])
+        return K @ np.c_[R, [0.0, 0.0, z0]]
+
+    size = (1100, 860)
+    sample_box = (-0.5, -1.2, 2.3, 1.6, 1.85)  # cleaved crystal: 2.8 x 2.8 mm, unknown H = 1.85 mm
+    cam1 = make_cam(10500.0, 550.0, 440.0, pitch=4.0, yaw=6.0, roll=0.0, z0=300.0)
+    cam2 = make_cam(13200.0, 550.0, 440.0, pitch=12.0, yaw=-36.0, roll=-2.0, z0=300.0)
+    img1 = _render_uhv_chamber_photo(STANDARD_PLATE, cam1, size, sample_box)
+    img2 = _render_uhv_chamber_photo(STANDARD_PLATE, cam2, size, sample_box)
+    refs = reference_points_3d(STANDARD_PLATE)
+    # Use only non-tab corners visible in the chamber (back plate top + riser base corners)
+    non_tab_indices = (4, 5, -6, -4, -3)
+
+    dual = DualPhotoImportDialog(STANDARD_PLATE, 0.5)
+    dual.resize(1420, 880)
+    dual.show()
+    dual.set_photo1(img1)
+    dual.file1_label.setText("chamber_front_view.jpg")
+    dual.tilt1_check.setChecked(True)
+    dual.set_corners1([tuple(project(cam1, [xyz])[0]) for _, xyz in refs[:4]])
+    dual.set_pairs1([(refs[i][1], tuple(project(cam1, [refs[i][1]])[0])) for i in non_tab_indices])
+    su0, sv0, su1, sv1, sh = sample_box
+    top_w = STANDARD_PLATE.total_thickness + sh
+    top_3d = np.array([(su0, sv0, top_w), (su1, sv0, top_w), (su1, sv1, top_w), (su0, sv1, top_w)])
+    uv1 = apply_homography(np.linalg.inv(dual.reg1.h), project(cam1, top_3d))
+    dual.add_box(uv1[:, 0].min(), uv1[:, 1].min(), uv1[:, 0].max(), uv1[:, 1].max())
+    dual.table.item(0, 0).setText("Cleaved1")
+    settle(app)
+    dual.reg1.photo_view._zoomed = True
+    dual.reg1.photo_view.fitInView(QtCore.QRectF(120, 40, size[0] - 240, size[1] - 80), Qt.KeepAspectRatio)
+    dual.reg1.plate_view.fit()
+    save(dual, "photo_dual_step1", app)
+
+    dual.tabs.setCurrentIndex(1)
+    dual.set_photo2(img2)
+    dual.file2_label.setText("chamber_oblique_36deg.jpg")
+    dual.set_corners2([tuple(project(cam2, [xyz])[0]) for _, xyz in refs[:4]])
+    dual.set_pairs2([(refs[i][1], tuple(project(cam2, [refs[i][1]])[0])) for i in non_tab_indices])
+    cx2, cy2 = project(cam2, [(0.5 * (su0 + su1), 0.5 * (sv0 + sv1), top_w)])[0]
+    dual._on_photo2_click(float(cx2), float(cy2))
+    settle(app)
+    dual.reg2.photo_view._zoomed = True
+    dual.reg2.photo_view.fitInView(QtCore.QRectF(150, 40, size[0] - 300, size[1] - 80), Qt.KeepAspectRatio)
+    dual.reg2.plate_view.fit()
+    save(dual, "photo_dual_step2", app)
+    dual.close()
 
 
 def main() -> int:
