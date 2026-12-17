@@ -1,5 +1,15 @@
 # Notes for Claude
 
+## Two repositories: develop here, publish the user part (owner, 2026-12-17)
+
+This repository (DingPei1995/ANTARES-quickalignment) is PRIVATE: all the development happens here (code, tests,
+devtools, reports and memos, OpticsGeometry). The PUBLIC repository DingPei1995/ANTARES-stage-alignment holds only
+what users and staff run and read (the `PUBLIC` list of `devtools/publish_public.py`; DEVELOPMENT.md). After a change
+to a published path, publish it (`python devtools/publish_public.py` with the public checkout next to this one, then
+commit and push there, merged into its `main`); ANTARES-srv copies from the public repository. Public files never
+link to or name private paths (memos, tests, tools): `tests/test_publish.py` checks it; development details go to
+DEVELOPMENT.md.
+
 ## Numbers: always the standard format, never the system locale
 
 The program runs on Windows machines set to other languages (e.g. French, where
