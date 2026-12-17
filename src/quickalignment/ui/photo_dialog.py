@@ -286,7 +286,8 @@ class PhotoImportDialog(QtWidgets.QDialog):
         self.recent.blockSignals(False)
 
     def load_recent(self, c) -> bool:
-        """A photo used earlier in this run, with the points clicked on it then (when they were kept)."""
+        """A photo used earlier in this run (or kept with the session opened), with the points clicked on it then
+        (when they were kept)."""
         if not self.reg.load_photo(str(c.path)):
             return False
         self.source = c.source
