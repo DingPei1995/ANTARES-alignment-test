@@ -9,6 +9,7 @@ from ..core.geometry import SampleLayout
 from ..core.session import Session
 from ._qt import QtWidgets, exec_app, install_excepthook
 from .calibration_dialog import CalibrationDialog
+from .photo_cache import KEEP_DAYS, photo_cache, photo_folder
 from ..core.stage import OPTIC_TYPES
 from .plate_choice import ask_plate, ask_setup
 from .plate_editor import PlateEditor
@@ -156,7 +157,23 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.critical(self, "Open failed", str(exc))
             return
         self._path = path
-        self.statusBar().showMessage(f"Loaded {path}")
+        self.statusBar().showMessage(f"Loaded {path}" + self.restore_photos(path))
+
+    # -- photos kept with the session file ---------------------------------------------------------------------
+    def keep_photos(self, path: str, plate: str | None = None) -> str:
+        """Save this run's plate (sample) and device photos, with their points, next to the session file, so they
+        can be used again after the program is closed. Returns a note for the status bar."""
+        try:
+            folder = photo_cache().save_photos(path, plate or self.editor.layout_model.plate.key)
+        except OSError as exc:
+            return f" (photos not kept: {exc})"
+        return "" if folder is None else f"; photos kept {KEEP_DAYS:g} days in {folder.name}"
+
+    @staticmethod
+    def restore_photos(path: str) -> str:
+        """Photos saved with the session come back among the recent photos. Returns a note for the status bar."""
+        n = photo_cache().restore_photos(path)
+        return f"; {n} photo(s) from {photo_folder(path).name} among the recent photos" if n else ""
 
     def save_session(self) -> None:
         """Save to the session's file; the first save asks for the file name."""
@@ -171,7 +188,7 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.critical(self, "Save failed", f"The session could not be saved to\n{path}:\n\n{exc}")
             return
         self._path = path
-        self.statusBar().showMessage(f"Saved {self._path}")
+        self.statusBar().showMessage(f"Saved {self._path}" + self.keep_photos(path))
 
 
     # -- a sample found without pre-setup (Quick sample rotation) -----------------------------------------------
@@ -240,6 +257,7 @@ class MainWindow(QtWidgets.QMainWindow):
         except OSError as exc:
             QtWidgets.QMessageBox.critical(self, "Save failed", f"Not saved to\n{path}:\n\n{exc}")
             return None
+        photos_note = self.keep_photos(path, new.plate.key)
         self.set_session(session)
         self.stage.optic_pos.setValue(quick.measured_optic.value())  # the optic as it is now (in focus)
         self._path = path
@@ -249,7 +267,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.tabs.setCurrentWidget(self.stage)
         h = sample.height
         self.statusBar().showMessage(f"Sample configuration saved: {sample.name} at x = {sample.u:.3f}, "
-                                     f"y = {sample.v:.3f} mm, H = {h:.3f} mm ({path}). It is the session in use.")
+                                     f"y = {sample.v:.3f} mm, H = {h:.3f} mm ({path}). It is the session in use"
+                                     + photos_note + ".")
         return path
 
 
@@ -257,7 +276,6 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(argv)
     install_excepthook("QuickAlignment")
-    from .photo_cache import photo_cache
     app.aboutToQuit.connect(photo_cache().clear)  # photos kept for this run (also deleted at exit)
     session, path = Session(), None
     if len(argv) > 1:
@@ -273,5 +291,9 @@ def main(argv: list[str] | None = None) -> int:
     session.layout.plate, optic = setup
     win = MainWindow(session, optic=optic)
     win._path = path
+    if path:
+        note = win.restore_photos(path)
+        if note:
+            win.statusBar().showMessage(f"Loaded {path}" + note)
     win.show()
     return exec_app(app)

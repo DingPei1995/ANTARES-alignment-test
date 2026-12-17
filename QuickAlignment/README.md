@@ -20,7 +20,12 @@ or run `python QuickAlignment/QuickAlignment.py [session.json]` from the reposit
 At start-up the program asks which sample plate is mounted (standard Ta plate, gating plate or custom
 plate; *Change plate…* in the toolbar switches later) and which focusing optic is used (zone plate + OSA or
 capillary), then loads the most recently written configuration for that optic from `configs/` (see below). New / Open / Save store the experiment (plate, samples, devices, motor positions)
-in one JSON file; the first *Save* asks for the file name.
+in one JSON file; the first *Save* asks for the file name. Every save (also *Save as sample configuration…*)
+keeps the plate (sample) photos used in this run, with the points clicked on them, and the device photos in a
+subfolder next to the file, `<file name>_photos/`; opening the file again, even after the program was closed, puts
+them back in the *recent photos…* lists, so samples or devices can be added from them without looking for the photos
+or clicking the corners again. Such a folder is deleted two weeks after its last save (when a session in the same
+folder is saved or opened).
 
 ![Plate and optic at start-up](docs/images/guide/setup_dialog.png)
 
