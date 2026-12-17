@@ -299,7 +299,8 @@ class StagePanel(QtWidgets.QWidget):
         self.photo_check = QtWidgets.QCheckBox("Plate photo on the riser")
         self.photo_check.setChecked(False)
         self.photo_check.toggled.connect(lambda _on: self.update_view())
-        self._photo_key, self._photo = None, None  # rectified photo, made again only when the photo changes
+        self._photo_key, self._photo = None, None  # riser photo, made again only when the photo changes
+        self.session_riser = None  # the riser photo inside the session opened (core.session.RiserPhoto)
         self.refresh_photo_choice()
         right = QtWidgets.QWidget()
         rv = QtWidgets.QVBoxLayout(right)
@@ -1018,30 +1019,41 @@ class StagePanel(QtWidgets.QWidget):
         from .photo_cache import PLATE, photo_cache
         return photo_cache().of_kind(PLATE, self._layout_getter().plate.key, registered=True)
 
+    def _session_riser(self):
+        """The riser photo inside the session opened, if it is of the plate in use."""
+        r = self.session_riser
+        return r if r is not None and r.plate == self._layout_getter().plate.key else None
+
     def refresh_photo_choice(self) -> None:
-        """The tick box is grey when there is no registered plate photo for the plate in use."""
+        """The tick box is grey when there is no plate photo for the plate in use (registered, or inside the
+        session opened)."""
         photos = self.photo_choices()
-        self.photo_check.setEnabled(bool(photos))
-        if photos:
+        inside = self._session_riser()
+        self.photo_check.setEnabled(bool(photos) or inside is not None)
+        if photos or inside is not None:
+            name = photos[0].label + " (the plate photo registered last)" if photos else \
+                f"{inside.source or 'riser photo'} (kept inside the session file)"
             self.photo_check.setToolTip(
                 "Lay the plate photo on the riser in the sample plane view, resampled with the corners clicked on it,\n"
                 "to see which part of the photo each sample and device drawn there is (samples are then outlined).\n"
-                f"Photo: {photos[0].label} (the plate photo registered last).")
+                f"Photo: {name}.")
         else:
             self.photo_check.setToolTip(
                 "No registered plate photo for this plate: register one in the Samples tab (Load from photo, corners\n"
                 "clicked), or open a session saved with its photos.")
 
-    def plate_photo(self) -> PlatePhoto | None:
-        """The photo to lay on the riser (None: tick box off, or no registered photo, or it cannot be read)."""
-        if not self.photo_check.isChecked():
-            return None
+    def riser_photo(self):
+        """The plate photo resampled on the riser (core.session.RiserPhoto), whether shown or not: from the plate
+        photo registered last, else the one inside the session opened; None if there is none (or it cannot be
+        read). Saved inside the session file."""
+        from ..core.session import RiserPhoto
         photos = self.photo_choices()
         if not photos:
-            return None
+            return self._session_riser()
         c = photos[0]
-        bounds = self._layout_getter().plate.riser_bounds()
-        key = (str(c.path), np.asarray(c.h, float).tobytes(), tuple(map(float, bounds)))
+        plate = self._layout_getter().plate
+        bounds = plate.riser_bounds()
+        key = (str(c.path), np.asarray(c.h, float).tobytes(), tuple(map(float, bounds)), plate.key)
         if key != self._photo_key:
             from ..alignment.photo import PX_PER_MM, rectify
             from ._qt import QtGui
@@ -1049,13 +1061,19 @@ class StagePanel(QtWidgets.QWidget):
             reader = QtGui.QImageReader(str(c.path))
             reader.setAutoTransform(True)  # as when it was registered (EXIF orientation)
             image = reader.read()
-            if image.isNull():
-                self._photo_key, self._photo = key, None
-            else:
+            self._photo_key, self._photo = key, None
+            if not image.isNull():
                 r = rectify(qimage_to_array(image), np.asarray(c.h, float), bounds, PX_PER_MM)
-                self._photo_key = key
-                self._photo = PlatePhoto(r.pixels, r.valid, r.u0, r.v1, r.px_per_mm, Path(c.source).name)
+                self._photo = RiserPhoto.from_rectified(plate.key, r.pixels, r.valid, r.u0, r.v1, r.px_per_mm,
+                                                        Path(c.source).name)
         return self._photo
+
+    def plate_photo(self) -> PlatePhoto | None:
+        """The photo to lay on the riser (None: tick box off, or no plate photo, or it cannot be read)."""
+        if not self.photo_check.isChecked():
+            return None
+        r = self.riser_photo()
+        return None if r is None else PlatePhoto(r.rgb, r.valid, r.u0, r.v1, r.px_per_mm, r.source)
 
     def showEvent(self, event) -> None:  # photos may have been registered in the Samples tab meanwhile
         self.refresh_photo_choice()

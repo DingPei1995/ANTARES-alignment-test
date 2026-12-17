@@ -24,8 +24,12 @@ in one JSON file; the first *Save* asks for the file name. Every save (also *Sav
 keeps the plate (sample) photos used in this run, with the points clicked on them, and the device photos in a
 subfolder next to the file, `<file name>_photos/`; opening the file again, even after the program was closed, puts
 them back in the *recent photos…* lists, so samples or devices can be added from them without looking for the photos
-or clicking the corners again. Such a folder is deleted two weeks after its last save (when a session in the same
-folder is saved or opened).
+or clicking the corners again. The session file lists the photos by relative path (with a sha256 and their
+registration), so the file and its folder can be moved or copied together, and it keeps the plate photo resampled on
+the riser inside it (shown even when the folder is gone). The agent API (`save_session` / `load_session`, used by
+ANTARES-srv's Beamtime Assistant) writes and reads the same. A folder saved by QuickAlignment's windows is deleted two
+weeks after its last save (when a session in the same folder is saved or opened); other folders are never deleted.
+Format: `src/quickalignment/core/session.py` (`SessionPhoto`, `RiserPhoto`).
 
 ![Plate and optic at start-up](docs/images/guide/setup_dialog.png)
 

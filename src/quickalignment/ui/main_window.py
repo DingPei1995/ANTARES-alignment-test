@@ -105,9 +105,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.statusBar().showMessage("New motor limits in use.")
 
     def session(self) -> Session:
-        return Session(self.editor.layout_model, self.stage.motors.value())
+        return Session(self.editor.layout_model, self.stage.motors.value(), riser_photo=self.stage.session_riser)
 
     def set_session(self, session: Session) -> None:
+        self.stage.session_riser = session.riser_photo  # the plate photo inside the file (shown if none registered)
         self.editor.set_layout(session.layout)
         self.plate_label.setText(f"Plate: {session.layout.plate.name}")
         self.stage.plate_changed()
@@ -152,29 +153,42 @@ class MainWindow(QtWidgets.QMainWindow):
         if not path:
             return
         try:
-            self.set_session(Session.load(path))
+            session = Session.load(path)
+            self.set_session(session)
         except (OSError, ValueError, TypeError, KeyError) as exc:
             QtWidgets.QMessageBox.critical(self, "Open failed", str(exc))
             return
         self._path = path
-        self.statusBar().showMessage(f"Loaded {path}" + self.restore_photos(path))
+        self.statusBar().showMessage(f"Loaded {path}" + self.restore_photos(path, session))
 
     # -- photos kept with the session file ---------------------------------------------------------------------
-    def keep_photos(self, path: str, plate: str | None = None) -> str:
-        """Save this run's plate (sample) and device photos, with their points, next to the session file, so they
-        can be used again after the program is closed. Returns a note for the status bar."""
+    def write_session(self, session: Session, path: str) -> str:
+        """Write the session file with its photos: this run's plate (sample) and device photos, with their points,
+        copied next to it (`<name>_photos`, listed in the file by relative path), and the plate photo resampled on
+        the riser inside the file, so they can be used again after the program is closed, or on another computer
+        (Beamtime Assistant). Raises OSError if the session file cannot be written (a failure with the photos only
+        gives a note). Returns a note for the status bar."""
+        note = ""
         try:
-            folder = photo_cache().save_photos(path, plate or self.editor.layout_model.plate.key)
+            session.photos = photo_cache().save_photos(path, session.layout.plate.key)
         except OSError as exc:
-            return f" (photos not kept: {exc})"
-        return "" if folder is None else f"; photos kept {KEEP_DAYS:g} days in {folder.name}"
+            session.photos, note = [], f" (photos not kept: {exc})"
+        if session.photos:
+            note = f"; photos kept {KEEP_DAYS:g} days in {photo_folder(path).name}"
+        riser = self.stage.riser_photo()
+        session.riser_photo = riser if riser is not None and riser.plate == session.layout.plate.key else None
+        session.save(path)
+        return note
 
-    def restore_photos(self, path: str) -> str:
+    def restore_photos(self, path: str, session: Session | None = None) -> str:
         """Photos saved with the session come back among the recent photos (and for the photo on the riser in
         Stage & Optics). Returns a note for the status bar."""
-        n = photo_cache().restore_photos(path)
+        n = photo_cache().restore_photos(path, session)
         self.stage.refresh_photo_choice()
-        return f"; {n} photo(s) from {photo_folder(path).name} among the recent photos" if n else ""
+        note = f"; {n} photo(s) from {photo_folder(path).name} among the recent photos" if n else ""
+        if session is not None and session.warnings:
+            note += " (" + "; ".join(session.warnings[:3]) + ")"
+        return note
 
     def save_session(self) -> None:
         """Save to the session's file; the first save asks for the file name."""
@@ -184,12 +198,12 @@ class MainWindow(QtWidgets.QMainWindow):
             if not path:
                 return
         try:
-            self.session().save(path)
+            note = self.write_session(self.session(), path)
         except OSError as exc:
             QtWidgets.QMessageBox.critical(self, "Save failed", f"The session could not be saved to\n{path}:\n\n{exc}")
             return
         self._path = path
-        self.statusBar().showMessage(f"Saved {self._path}" + self.keep_photos(path))
+        self.statusBar().showMessage(f"Saved {self._path}" + note)
 
 
     # -- a sample found without pre-setup (Quick sample rotation) -----------------------------------------------
@@ -254,11 +268,10 @@ class MainWindow(QtWidgets.QMainWindow):
         if not path:
             return None
         try:
-            session.save(path)
+            photos_note = self.write_session(session, path)
         except OSError as exc:
             QtWidgets.QMessageBox.critical(self, "Save failed", f"Not saved to\n{path}:\n\n{exc}")
             return None
-        photos_note = self.keep_photos(path, new.plate.key)
         self.set_session(session)
         self.stage.optic_pos.setValue(quick.measured_optic.value())  # the optic as it is now (in focus)
         self._path = path
@@ -293,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
     win = MainWindow(session, optic=optic)
     win._path = path
     if path:
-        note = win.restore_photos(path)
+        note = win.restore_photos(path, session)
         if note:
             win.statusBar().showMessage(f"Loaded {path}" + note)
     win.show()

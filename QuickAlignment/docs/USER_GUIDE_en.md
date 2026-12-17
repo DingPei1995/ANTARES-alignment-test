@@ -647,9 +647,13 @@ first use of a new kind of measurement, check that the point appears where the a
   `<file name>_photos` (for `flake.json`, `flake_photos`). *Open…* (or opening the file at start-up) puts them back in
   the *recent photos…* lists of the photo windows, even after the program was closed: more samples or devices can be
   added from them without looking for the photo files or clicking the corners again, and the plate photo can be laid
-  on the riser in Stage & Optics. The status bar says how many photos came back. Such a folder is kept **two weeks**
-  after its last save, then deleted when a session in the same folder is saved or opened; save the session again to
-  keep it longer.
+  on the riser in Stage & Optics. The status bar says how many photos came back. The session file lists the photos
+  by their place in that folder, so **move or copy the file and its folder together** (another folder, another
+  computer): they are still found. A photo changed or missing since is left out (the status bar says which). The plate
+  photo resampled on the riser is also kept **inside** the session file: it is still shown on the riser when the
+  folder is gone. The Beamtime Assistant (ANTARES-srv) reads the same photos when it opens the session. A folder saved
+  by QuickAlignment is kept **two weeks** after its last save, then deleted when a session in the same folder is saved
+  or opened; save the session again to keep it longer (folders saved by the Beamtime Assistant are not deleted).
 - **Change plate…**: another plate; the samples are kept and misplaced ones are flagged.
 - **Configuration…**: read-only view of the configuration in use (stage constants, the plate tilt and optics
   reference), made by the beamline staff. An older configuration can be chosen for this session. Under *Motor limits* the min / max of

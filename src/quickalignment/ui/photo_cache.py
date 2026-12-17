@@ -5,10 +5,11 @@ The folder is made at the first photo and deleted when the program exits (atexit
 did not exit normally are deleted at the next start once they are older than STALE_DAYS.
 
 Saving a session (sample configuration) also keeps these photos, with the points clicked on them, in a subfolder
-next to the session file (`<session name>_photos/`, see save_photos): opening the session again later brings them
-back among the recent photos (restore_photos), so samples or devices can still be added from them after the program
-was closed. Such a folder is kept KEEP_DAYS after its last save, then deleted (when a session of that folder is
-saved or opened).
+next to the session file (`<session name>_photos/`, see save_photos and core.session: the session file lists them by
+relative path): opening the session again later brings them back among the recent photos (restore_photos), so
+samples or devices can still be added from them after the program was closed. A folder saved by these windows is
+kept KEEP_DAYS after its last save, then deleted (when a session of that folder is saved or opened); only such
+folders (with MANIFEST) are ever deleted.
 """
 
 from __future__ import annotations
@@ -24,11 +25,12 @@ from pathlib import Path
 
 import numpy as np
 
+from ..core.session import PHOTOS_SUFFIX, Session, SessionPhoto, photo_folder, store_photos
+
 PREFIX = "quickalignment_photos_"
 STALE_DAYS = 2.0
 PLATE, DEVICE = "plate", "device"
 KEEP_DAYS = 14.0  # photos saved with a session are kept two weeks after its last save
-PHOTOS_SUFFIX = "_photos"
 MANIFEST = "photos.json"
 FORMAT = "quickalignment-session-photos"
 
@@ -107,74 +109,62 @@ class PhotoCache:
                 and (plate is None or p.plate in (None, plate) or kind != PLATE)
                 and (not registered or p.h is not None)]
 
-    def save_photos(self, session_path: str | Path, plate: str | None = None) -> Path | None:
+    def save_photos(self, session_path: str | Path, plate: str | None = None) -> list[SessionPhoto]:
         """Keep the photos of this run (plate photos of `plate` with their points, device photos) in the folder
-        `<session name>_photos` next to the session file, for KEEP_DAYS. Returns the folder, None if there is no
-        photo to keep (a folder saved earlier is then left as it is). Raises OSError if it cannot be written."""
+        `<session name>_photos` next to the session file (core.session.store_photos), marked for deletion KEEP_DAYS
+        after this save. Returns their entries, for the session file ([] if there is no photo to keep: a folder saved
+        earlier is then left as it is). Raises OSError if it cannot be written."""
         keep = set(map(id, self.of_kind(PLATE, plate) + self.of_kind(DEVICE)))
         photos = [p for p in self.photos if id(p) in keep]  # newest first, as in the cache
         session_path = Path(session_path)
         remove_old_photo_folders(session_path.parent)
-        if not photos:
-            return None
-        folder = photo_folder(session_path)
-        tmp = Path(tempfile.mkdtemp(prefix=f".{folder.name}.", dir=session_path.parent))
-        try:
-            entries = []
-            for i, c in enumerate(photos, 1):
-                name = f"{i:03d}_{c.kind}_{Path(c.source).name}"
-                shutil.copy2(c.path, tmp / name)
-                entries.append({
-                    "kind": c.kind, "file": name, "source": c.source, "plate": c.plate,
-                    "corners": [None if p is None else [float(p[0]), float(p[1])] for p in c.corners],
-                    "use_3d": bool(c.use_3d),
-                    "two_corners": None if c.two_corners is None else [int(k) for k in c.two_corners],
-                    "pairs": [[str(n), [float(x) for x in xyz], [float(x) for x in px]] for n, xyz, px in c.pairs],
-                    "h": None if c.h is None else np.asarray(c.h, float).tolist(),
-                })
-            manifest = {"format": FORMAT, "version": 1, "saved": time.time(), "session": session_path.name,
-                        "keep_days": KEEP_DAYS, "photos": entries}
-            (tmp / MANIFEST).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-            if folder.exists():
-                shutil.rmtree(folder)
-            tmp.rename(folder)
-        except BaseException:
-            shutil.rmtree(tmp, ignore_errors=True)
-            raise
-        return folder
+        entries = store_photos(session_path, [(c.path, SessionPhoto(
+            c.kind, "", source=c.source, plate=c.plate, h=None if c.h is None else np.array(c.h, float),
+            corners=list(c.corners), use_3d=c.use_3d, two_corners=c.two_corners, pairs=list(c.pairs)))
+            for c in photos])
+        if entries:
+            # the mark of QuickAlignment's windows: this folder is deleted KEEP_DAYS after its last save (folders
+            # saved by the agent API, e.g. the Beamtime Assistant, have no mark and are kept)
+            manifest = {"format": FORMAT, "version": 2, "saved": time.time(), "session": session_path.name,
+                        "keep_days": KEEP_DAYS, "photos": [e.to_dict() for e in entries]}
+            (photo_folder(session_path) / MANIFEST).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        return entries
 
-    def restore_photos(self, session_path: str | Path) -> int:
-        """Bring back the photos saved with a session (save_photos) among the recent photos, with their points.
-        A folder older than KEEP_DAYS is deleted instead. Returns the number of photos brought back."""
+    def restore_photos(self, session_path: str | Path, session: Session | None = None) -> int:
+        """Bring back the photos saved with a session among the recent photos, with their points: those the session
+        file lists (its "photos", checked by sha256), else those of the folder's own list (sessions saved before the
+        list went into the file). A marked folder older than KEEP_DAYS is deleted instead. Returns the number of
+        photos brought back."""
         session_path = Path(session_path)
         remove_old_photo_folders(session_path.parent)
-        manifest = read_manifest(photo_folder(session_path))
-        if manifest is None:
-            return 0
-        folder, n = photo_folder(session_path), 0
-        for e in reversed(manifest.get("photos", [])):  # oldest first: the cache keeps the newest first
-            try:
-                kind, file, source = e["kind"], folder / Path(e["file"]).name, str(e["source"])
-                if kind not in (PLATE, DEVICE) or not file.is_file():
+        if session is not None and session.photos:
+            usable = session.usable_photos(session_path)
+        else:
+            manifest = read_manifest(photo_folder(session_path))
+            usable = []
+            for d in (manifest or {}).get("photos", []):
+                try:
+                    e = SessionPhoto.from_dict({**d, "file": f"{photo_folder(session_path).name}/{d['file']}"}
+                                               if "/" not in str(d.get("file", "")) else d)
+                except (KeyError, TypeError, ValueError, IndexError):
                     continue
-                if self.find(kind, source) is not None:  # already in this run (same original file)
-                    continue
-                entry = self.add(kind, source, copy_from=file)
-                if entry is None:
-                    continue
-                if kind == PLATE:
-                    h = e.get("h")
-                    entry.plate = e.get("plate")
-                    entry.use_3d = bool(e.get("use_3d", False))
-                    entry.corners = [None if p is None else (float(p[0]), float(p[1])) for p in e.get("corners", [])]
-                    tc = e.get("two_corners")
-                    entry.two_corners = None if tc is None else (int(tc[0]), int(tc[1]))
-                    entry.pairs = [(str(nm), tuple(float(x) for x in xyz), tuple(float(x) for x in px))
-                                   for nm, xyz, px in e.get("pairs", [])]
-                    entry.h = None if h is None else np.array(h, float).reshape(3, 3)
-                n += 1
-            except (KeyError, TypeError, ValueError, IndexError, OSError):
-                continue  # one unreadable entry does not stop the others
+                if e.path(session_path).is_file():
+                    usable.append((e, e.path(session_path)))
+        n = 0
+        for e, file in reversed(usable):  # oldest first: the cache keeps the newest first
+            source = e.source or str(file)
+            if self.find(e.kind, source) is not None:  # already in this run (same original file)
+                continue
+            entry = self.add(e.kind, source, copy_from=file)
+            if entry is None:
+                continue
+            if e.kind == PLATE:
+                entry.plate, entry.use_3d = e.plate, e.use_3d
+                entry.corners = list(e.corners)
+                entry.two_corners = e.two_corners
+                entry.pairs = list(e.pairs)
+                entry.h = None if e.h is None else np.array(e.h, float)
+            n += 1
         return n
 
     def clear(self) -> None:
@@ -196,12 +186,6 @@ def remove_stale(root: Path, days: float = STALE_DAYS) -> None:
                 continue
     except OSError:
         pass
-
-
-def photo_folder(session_path: str | Path) -> Path:
-    """Folder of the photos saved with a session file: `<session name>_photos` next to it."""
-    session_path = Path(session_path)
-    return session_path.parent / (session_path.stem + PHOTOS_SUFFIX)
 
 
 def read_manifest(folder: Path) -> dict | None:
