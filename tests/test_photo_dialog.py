@@ -282,8 +282,9 @@ def _top_view_photo(plate=STANDARD_PLATE, rows=500, cols=900):
 
 
 def test_load_from_photo_asks_whether_top_view(app, monkeypatch):
-    """Load from photo asks first; the window opens for a top view or for a photo at an angle."""
+    """Load from photo asks the 3-choice mode question and opens the matching dialog."""
     from quickalignment.ui import plate_editor
+    from quickalignment.ui.dual_photo_dialog import DualPhotoImportDialog
     opened = []
 
     def run(dialog):
@@ -292,12 +293,17 @@ def test_load_from_photo_asks_whether_top_view(app, monkeypatch):
 
     monkeypatch.setattr(PhotoImportDialog, "exec", run, raising=False)
     monkeypatch.setattr(PhotoImportDialog, "exec_", run, raising=False)
+    monkeypatch.setattr(DualPhotoImportDialog, "exec", run, raising=False)
+    monkeypatch.setattr(DualPhotoImportDialog, "exec_", run, raising=False)
     editor = PlateEditor()
-    for answer in (True, False, None):
-        monkeypatch.setattr(plate_editor, "ask_top_view", lambda parent=None, a=answer: a)
+    for answer in ("top", "oblique", "dual", None):
+        monkeypatch.setattr(plate_editor, "ask_photo_mode", lambda parent=None, a=answer: a)
         editor.samples_from_photo()
-    assert [d.top_view for d in opened] == [True, False]  # cancelled: no window
-    top, angle = opened
+    assert len(opened) == 3  # cancelled: no window
+    top, angle, dual = opened
+    assert isinstance(top, PhotoImportDialog) and top.top_view
+    assert isinstance(angle, PhotoImportDialog) and not angle.top_view
+    assert isinstance(dual, DualPhotoImportDialog)
     assert not top.reg.use_3d and len(top.reg.ref_points) == 4 and top.reg.two_corners is None
     assert top.partial_btn.isVisibleTo(top) and not top.four_btn.isVisibleTo(top)
     assert not top.clear_pairs_btn.isVisibleTo(top) and "Top view" in top.mode_label.text()
@@ -312,8 +318,9 @@ def test_load_from_photo_asks_whether_top_view(app, monkeypatch):
 
 
 def test_ask_top_view_buttons(app, monkeypatch):
-    from quickalignment.ui.plate_editor import ask_top_view
-    for label, expected in (("Top view", True), ("At an angle", False), (None, None)):
+    from quickalignment.ui.plate_editor import ask_photo_mode, ask_top_view
+    for label, expected in (("Top view", "top"), ("At an angle (3D)", "oblique"),
+                            ("Two chamber photos (measure H)", "dual"), (None, None)):
         def run(box, label=label):
             for b in box.buttons():
                 if (b.text() == label) or (label is None and box.buttonRole(b) == QtWidgets.QMessageBox.RejectRole):
@@ -321,6 +328,16 @@ def test_ask_top_view_buttons(app, monkeypatch):
             return 0
         monkeypatch.setattr(QtWidgets.QMessageBox, "exec", run, raising=False)
         monkeypatch.setattr(QtWidgets.QMessageBox, "exec_", run, raising=False)
+        assert ask_photo_mode() == expected
+    # Backwards-compatible wrapper still maps top/oblique/cancel
+    for label, expected in (("Top view", True), ("At an angle (3D)", False), (None, None)):
+        def run2(box, label=label):
+            for b in box.buttons():
+                if (b.text() == label) or (label is None and box.buttonRole(b) == QtWidgets.QMessageBox.RejectRole):
+                    b.click()
+            return 0
+        monkeypatch.setattr(QtWidgets.QMessageBox, "exec", run2, raising=False)
+        monkeypatch.setattr(QtWidgets.QMessageBox, "exec_", run2, raising=False)
         assert ask_top_view() is expected
 
 def test_two_corner_chooser(app):
