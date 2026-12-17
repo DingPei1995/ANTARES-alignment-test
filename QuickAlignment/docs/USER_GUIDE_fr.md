@@ -683,9 +683,15 @@ lors d'un nouveau type de mesure, vérifier que le point apparaît là où l'age
   fichier de session : `<nom du fichier>_photos` (pour `flake.json`, `flake_photos`). *Open…* (ou le fichier ouvert au
   démarrage) les remet dans les listes *recent photos…* des fenêtres photo, même après la fermeture du programme : on
   peut y ajouter d'autres échantillons ou dispositifs sans rechercher les fichiers ni recliquer les coins, et poser la
-  photo de la plaquette sur la rehausse dans Stage & Optics. La barre d'état dit combien de photos sont revenues. Un
-  tel dossier est gardé **deux semaines** après son dernier enregistrement, puis supprimé quand une session du même
-  dossier est enregistrée ou ouverte ; enregistrer la session à nouveau le garde plus longtemps.
+  photo de la plaquette sur la rehausse dans Stage & Optics. La barre d'état dit combien de photos sont revenues. Le
+  fichier de session liste les photos par leur place dans ce dossier : **déplacer ou copier le fichier et son dossier
+  ensemble** (autre dossier, autre ordinateur), elles sont toujours trouvées. Une photo modifiée ou absente depuis est
+  laissée de côté (la barre d'état dit laquelle). La photo de la plaquette rééchantillonnée sur la rehausse est aussi
+  gardée **dans** le fichier de session : elle reste affichée sur la rehausse quand le dossier n'est plus là. Le
+  Beamtime Assistant (ANTARES-srv) lit les mêmes photos quand il ouvre la session. Un dossier enregistré par
+  QuickAlignment est gardé **deux semaines** après son dernier enregistrement, puis supprimé quand une session du même
+  dossier est enregistrée ou ouverte ; enregistrer la session à nouveau le garde plus longtemps (les dossiers
+  enregistrés par le Beamtime Assistant ne sont pas supprimés).
 - **Change plate…** : une autre plaquette ; les échantillons sont gardés et ceux mal placés sont signalés.
 - **Configuration…** : vue en lecture seule de la configuration utilisée (constantes de la platine, inclinaison de
   la plaquette et référence optique), faite par le personnel de la ligne. Une configuration plus ancienne peut être choisie pour la session.

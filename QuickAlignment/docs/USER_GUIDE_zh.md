@@ -319,7 +319,7 @@ SRz 超过 ±15° 时，结果中同样会提醒铜编带可能拽动样品台�
 ## Session、样品托与配置
 
 - **New / Open… / Save**（工具栏）：一个 session 保存样品托、样品和 device（包括修正）以及电机位置，存为一个 JSON 文件。第一次 *Save* 时会询问文件名。文件以安全方式写入：如果保存失败（磁盘满、无权限），原文件保持不变，并提示原因。
-- **随 session 保存的照片。** 每次保存（包括 *Save as sample configuration…*）都会把本次运行中用过的样品托照片（连同点过的角和点）以及 device 照片保存到 session 文件旁边的文件夹 `<文件名>_photos`（例如 `flake.json` 对应 `flake_photos`）。*Open…*（或启动时打开该文件）会把这些照片放回各照片窗口的 *recent photos…* 列表，即使程序已经关闭过：可以继续从这些照片添加样品或 device，不用再找照片文件、也不用重新点角，样品托照片也可以在 Stage & Optics 中贴到 riser 上。状态栏会显示恢复了几张照片。这个文件夹在最后一次保存后保留 **两周**，之后在同一文件夹中保存或打开 session 时被删除；再次保存 session 可以延长保留时间。
+- **随 session 保存的照片。** 每次保存（包括 *Save as sample configuration…*）都会把本次运行中用过的样品托照片（连同点过的角和点）以及 device 照片保存到 session 文件旁边的文件夹 `<文件名>_photos`（例如 `flake.json` 对应 `flake_photos`）。*Open…*（或启动时打开该文件）会把这些照片放回各照片窗口的 *recent photos…* 列表，即使程序已经关闭过：可以继续从这些照片添加样品或 device，不用再找照片文件、也不用重新点角，样品托照片也可以在 Stage & Optics 中贴到 riser 上。状态栏会显示恢复了几张照片。session 文件按照片在该文件夹中的位置记录它们，所以**移动或复制时请把文件和它的文件夹一起移动**（换文件夹、换电脑），照片仍然能找到。之后被修改或缺失的照片会被跳过（状态栏会说明是哪一张）。重新采样到 riser 上的样品托照片还会保存在 session 文件**内部**：即使照片文件夹已经不在，riser 上仍能显示这张照片。Beamtime Assistant（ANTARES-srv）打开该 session 时读取同样的照片。由 QuickAlignment 保存的文件夹在最后一次保存后保留 **两周**，之后在同一文件夹中保存或打开 session 时被删除；再次保存 session 可以延长保留时间（Beamtime Assistant 保存的文件夹不会被删除）。
 - **Change plate…**：更换样品托；样品保留，位置不合适的会被标出。
 - **Configuration…**：只读查看当前使用的配置（样品台常数、样品托倾斜和光学参考），由线站人员制作。可以为本次 session 选择较早的配置。在 *Motor limits* 中可以手动修改 ST、SZ、SN、SRn、SRz 的运动极限（最小 / 最大值，*Defaults* 恢复默认值）；*Apply limits* 将其用于输入框、超出行程和防碰撞检查，并保存到 `configs/motor_limits.json`，以后启动时继续使用。
 

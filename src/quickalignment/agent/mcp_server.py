@@ -237,9 +237,12 @@ TOOLS = [
          {"target": STR, "hv": d("photon energy of the measurement (eV)", **NUM), "motors": MOTORS_ARG,
           "optic_position": d("optic position in focus at hv", **NUM), "comment": STR, "save": BOOL},
          ["target", "hv", "motors", "optic_position"]),
-    tool("align_save_session", "alignment", "save_session", "Save the plate (samples, devices, stage) as a session file.",
+    tool("align_save_session", "alignment", "save_session", "Save the plate (samples, devices, stage) as a session "
+         "file, with the registered photos copied into <name>_photos next to it (keep the two together) and the plate "
+         "photo on the riser inside the file.",
          {"path": STR}, ["path"]),
-    tool("align_load_session", "alignment", "load_session", "Load a QuickAlignment session file.",
+    tool("align_load_session", "alignment", "load_session", "Load a QuickAlignment session file; the photos saved "
+         "with it are registered again (photos_restored; a missing or changed photo file is in photo_warnings).",
          {"path": STR, "optic": OPTIC}, ["path"]),
     # -- real-sample calibration ------------------------------------------------------------------------------
     tool("rsc_guide", "real_sample", "guide", "Real-sample calibration: where it stands and what to do next."),
