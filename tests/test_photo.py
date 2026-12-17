@@ -154,6 +154,34 @@ def test_line_transform():
         line_transform(line_px, line_mm, [(1, 1), (1, 1)], plate[:2])
 
 
+def test_homography_lm_refinement_and_joint_line_transform():
+    from quickalignment.alignment.photo import line_transform, similarity_transform
+
+    rng = np.random.default_rng(7)
+    src = np.array([(0, 0), (10, 0), (10, 14), (0, 14), (5, 7), (2, 11), (8, 3)], float)
+    h_true = np.array([[42.0, -3.5, 400.0], [2.8, -41.0, 620.0], [0.006, -0.004, 1.0]])
+    dst_clean = apply_homography(h_true, src)
+    dst_noisy = dst_clean + rng.normal(0, 1.5, dst_clean.shape)
+    h_fit = homography(src, dst_noisy)
+    # LM refinement produces a low reprojection error well below noise amplification
+    assert np.linalg.norm(apply_homography(h_fit, src) - dst_noisy, axis=1).mean() < 2.0
+
+    # joint line_transform reduces angle error when the direction line is noisy
+    c, s = np.cos(np.radians(22.0)), np.sin(np.radians(22.0))
+    t_true = np.array([[c, -s, 0.5], [s, c, -1.0], [0, 0, 1]]) @ np.diag([1 / 80, -1 / 80, 1])
+    photo = np.array([(100.0, 100.0), (800.0, 150.0), (150.0, 750.0), (850.0, 700.0)])
+    plate = apply_homography(t_true, photo)
+    t_sim, rms_sim, _ = similarity_transform(photo, plate)
+    assert np.allclose(t_sim, t_true, atol=1e-9) and rms_sim < 1e-9
+    line_px = [(200.0, 200.0), (360.0, 200.0)]  # short 2 mm baseline
+    line_mm = apply_homography(t_true, line_px)
+    line_mm_noisy = line_mm.copy()
+    line_mm_noisy[1] += (0.0, 0.08)  # ~2.3 deg line error
+    m_fixed = line_transform(line_px, line_mm_noisy, photo, plate, joint=False)
+    m_joint = line_transform(line_px, line_mm_noisy, photo, plate, joint=True)
+    assert abs(m_joint.angle - 22.0) < 0.3 * abs(m_fixed.angle - 22.0)
+
+
 # -- top view with two corners of the sample area only --------------------------------------------------------------
 
 def _similarity(angle_deg=15.0, px_per_mm=40.0, shift=(500.0, 420.0)):

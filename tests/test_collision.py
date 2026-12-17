@@ -44,8 +44,7 @@ def test_vectorised_transform_matches_plate_to_lab():
 def test_sn_lower_limit_from_the_osa_on_a_flat_surface():
     """At 45° incidence a surface moved by -dSN comes sqrt2 dSN closer to the OSA along the beam; it touches
     the front face (radius r, distance d, both grown by margin + sampling allowance g) when
-    sqrt2 dSN = (d - g) - (r + g); between the sampled points it may go a little deeper (< 0.03 mm), still
-    well on the safe side of the margin alone."""
+    sqrt2 dSN = (d - g) - (r + g)."""
     layout = wide_sample()
     model, m = setup(layout)
     assert collisions(model, m, layout, ZP, [0.0]) == []
@@ -53,8 +52,8 @@ def test_sn_lower_limit_from_the_osa_on_a_flat_surface():
     osa = ZP.optics[0]
     expect = ((osa.distance - grown(ZP)) - (osa.tip_radius + grown(ZP))) / np.sqrt(2)
     room = m.sn - lim["sn"].lo
-    assert lim["sn"].lo_by == "OSA" and expect <= room < expect + 0.03
-    assert room < ((osa.distance - ZP.margin) - (osa.tip_radius + ZP.margin)) / np.sqrt(2)
+    assert lim["sn"].lo_by == "OSA" and room == pytest.approx(expect, abs=0.002)
+    assert room <= ((osa.distance - ZP.margin) - (osa.tip_radius + ZP.margin)) / np.sqrt(2) + 1e-6
     assert lim["sn"].hi == 65.0 and lim["sn"].hi_by == "travel"
     # a flat plate parallel to the analyzer focal plane slides in its own plane with ST and SZ: no limit
     assert (lim["st"].lo, lim["st"].hi, lim["sz"].lo, lim["sz"].hi) == (-6.0, 6.0, 35.0, 45.0)
@@ -86,13 +85,13 @@ def test_capillary_limit_and_analyzer():
     first = min(rooms, key=rooms.get)
     assert first == "capillary head"
     lim = motor_limits(model, m, layout, CAP, [0.0], TRAVEL)["sn"]
-    assert lim.lo_by == "capillary" and rooms[first] <= m.sn - lim.lo < rooms[first] + SAMPLING_ALLOWANCE
+    assert lim.lo_by == "capillary" and (m.sn - lim.lo) == pytest.approx(rooms[first], abs=0.002)
     # without the optic the analyzer nose, 35 mm from the focal plane, is the limit (beyond the SN travel of -30,
     # so the travel is widened here)
     bare = replace(CAP, optics=())
     lim = motor_limits(model, m, layout, bare, [0.0], dict(TRAVEL, sn=(-45.0, 65.0)))["sn"]
     assert lim.lo_by == "analyzer (MBS A1)"
-    assert lim.lo == pytest.approx(m.sn - (bare.analyzer.distance - grown(bare)), abs=0.03)
+    assert lim.lo == pytest.approx(m.sn - (bare.analyzer.distance - grown(bare)), abs=0.002)
 
 
 def test_tilted_plate_limits_st():
