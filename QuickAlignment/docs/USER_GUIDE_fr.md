@@ -137,8 +137,9 @@ dessus** (prise à la verticale) ou prise **de biais**, puis ouvre la fenêtre p
 
 ![Échantillons depuis une photo](images/guide/photo_dialog.png)
 
-1. *Open photo…* (ou une photo déjà utilisée pendant que le programme tourne, avec ses points, dans *recent
-   photos…*). La vue de droite montre le modèle de la plaquette avec les quatre coins de la zone d'échantillons
+1. *Open photo…* (ou une photo déjà utilisée pendant que le programme tourne, ou gardée avec la session ouverte,
+   avec ses points, dans *recent photos…* : voir [Sessions, plaquette et
+   configuration](#sessions-plaquette-et-configuration)). La vue de droite montre le modèle de la plaquette avec les quatre coins de la zone d'échantillons
    numérotés **1–4** ; celui à cliquer ensuite est en **rouge**. Cliquer ce point sur la photo, puis le rouge suivant
    (1 haut gauche, 2 haut droit côté languette, 3 bas droit, 4 bas gauche ; plaquette gating : 3 et 4 sont où la zone
    rencontre le bloc de contacts). Molette = zoom (zoomer autant que nécessaire pour placer le point), bouton du milieu
@@ -416,6 +417,13 @@ pour repère).
   amènent un point sous le faisceau à SRz = 0. × = tache du faisceau, + bleu = foyer de l'analyseur projeté sur la
   surface, ○ violet = axe SRn. La souris sur cette vue donne (sous les vues) ces ST, SZ, la position x, y sur la
   plaquette et l'échantillon qui s'y trouve.
+- *Plate photo on the riser* (case sous les vues, décochée par défaut ; grisée s'il n'y a pas de photo de la
+  plaquette avec ses coins cliqués pour cette plaquette) : pose la dernière photo de plaquette recalée (de cette
+  session du programme, ou gardée avec la session ouverte) sur la rehausse de la vue du plan de l'échantillon : toute
+  la rehausse, ou la partie que la photo en montre, rééchantillonnée avec les coins cliqués. Les échantillons ne sont
+  alors que contournés : la photo montre où chaque échantillon et dispositif dessiné se trouve sur la vraie plaquette.
+
+  ![Plan de l'échantillon avec la photo de la plaquette sur la rehausse](images/guide/stage_photo_riser.png)
 
 ### Fine tunings by ZPS/CPS à SRz 0 : corriger le dessin
 
@@ -670,6 +678,14 @@ lors d'un nouveau type de mesure, vérifier que le point apparaît là où l'age
   leurs corrections) et les positions moteurs, dans un fichier JSON. Le premier *Save* demande le nom du fichier.
   L'écriture est sûre : si elle échoue (disque plein, droits), l'ancien fichier reste intact et un message en donne
   la raison.
+- **Photos gardées avec la session.** Chaque enregistrement (aussi *Save as sample configuration…*) garde les photos
+  de plaquette utilisées, avec les coins et points cliqués, et les photos de dispositifs dans un dossier à côté du
+  fichier de session : `<nom du fichier>_photos` (pour `flake.json`, `flake_photos`). *Open…* (ou le fichier ouvert au
+  démarrage) les remet dans les listes *recent photos…* des fenêtres photo, même après la fermeture du programme : on
+  peut y ajouter d'autres échantillons ou dispositifs sans rechercher les fichiers ni recliquer les coins, et poser la
+  photo de la plaquette sur la rehausse dans Stage & Optics. La barre d'état dit combien de photos sont revenues. Un
+  tel dossier est gardé **deux semaines** après son dernier enregistrement, puis supprimé quand une session du même
+  dossier est enregistrée ou ouverte ; enregistrer la session à nouveau le garde plus longtemps.
 - **Change plate…** : une autre plaquette ; les échantillons sont gardés et ceux mal placés sont signalés.
 - **Configuration…** : vue en lecture seule de la configuration utilisée (constantes de la platine, inclinaison de
   la plaquette et référence optique), faite par le personnel de la ligne. Une configuration plus ancienne peut être choisie pour la session.

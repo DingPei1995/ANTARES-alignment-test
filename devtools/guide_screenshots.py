@@ -95,6 +95,29 @@ def top_view(stage, half: float = 6.0) -> QtGui.QImage:
     return img
 
 
+def plane_with_tick_box(app, stage, name: str) -> None:
+    """The sample plane view of the Stage tab schematic (right axes), with the photo tick box under it."""
+    settle(app)
+    canvas = stage.canvas
+    shot = canvas.grab().toImage()
+    ratio = shot.width() / max(canvas.width(), 1)
+    fig = stage.figure
+    box = stage._plane[0].get_tightbbox(fig.canvas.get_renderer())
+    h = fig.bbox.height
+    x0, x1 = int(box.x0 * ratio) - 8, int(box.x1 * ratio) + 8
+    y0, y1 = int((h - box.y1) * ratio) - 8, int((h - box.y0) * ratio) + 8
+    plane = shot.copy(x0, y0, x1 - x0, y1 - y0)
+    tick = stage.photo_check.grab().toImage()
+    out = QtGui.QImage(plane.width(), plane.height() + tick.height() + 6, QtGui.QImage.Format_RGB32)
+    out.fill(QtGui.QColor("white"))
+    painter = QtGui.QPainter(out)
+    painter.drawImage(0, 0, plane)
+    painter.drawImage(plane.width() - tick.width() - 8, plane.height() + 3, tick)
+    painter.end()
+    out.save(str(out_dir(name) / f"{name}.png"))
+    print("wrote", name)
+
+
 def correct_sn_figure(kept: QtGui.QImage, corrected: QtGui.QImage) -> None:
     """Side by side: the top view with SN kept and with SN corrected, after the same rotation."""
     gap, head = 50, 70
@@ -196,6 +219,7 @@ def quickalignment_shots(app, store: CalibrationStore) -> None:
     panel._show_cursor(r7g.u, r7g.v)
     save(photo, "photo_devices", app)
     editor.import_samples(photo.samples())
+    photo.remember()  # kept with its corners, as when the window is closed: the photo on the riser in Stage & Optics
     photo.close()
 
     editor._select_rows(editor.dev_table, [0])
@@ -214,6 +238,10 @@ def quickalignment_shots(app, store: CalibrationStore) -> None:
     st.optic_pos.setValue(round(st.last_result.required_optic_position + 0.35, 2))
     st.update_view()
     save(win, "stage_tab", app)
+    # the same view with the plate photo laid on the riser (tick box under the schematic)
+    st.photo_check.setChecked(True)
+    plane_with_tick_box(app, st, "stage_photo_riser")
+    st.photo_check.setChecked(False)
 
     # D1 found a little off the listed position (the photo is good to 0.1-0.3 mm), on the beam and in focus:
     # Fine tunings by ZPS/CPS. The found position is where the beamtime configuration puts D1 (the device position it

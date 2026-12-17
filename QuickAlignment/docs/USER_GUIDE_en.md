@@ -133,7 +133,8 @@ angle**, and opens the window for that case:
 
 ![Samples from a photo](images/guide/photo_dialog.png)
 
-1. *Open photo…* (or a photo used earlier while the program runs, with its points, from *recent photos…*). The right
+1. *Open photo…* (or a photo used earlier while the program runs, or kept with the session opened, with its points,
+   from *recent photos…*: see [Sessions, plate and configuration](#sessions-plate-and-configuration)). The right
    view shows the plate model with the four corners of the sample area numbered **1–4**; the one to click next is
    **red**. Click that point on the photo, then the next red one (1 top left, 2 top right on the tab side, 3 bottom
    right, 4 bottom left; gating plate: 3 and 4 are where the sample area meets the contact block). Wheel = zoom (zoom
@@ -398,6 +399,13 @@ ST = −2.662, SZ = 37.540, SN = 0.000 (*plate centre* is the centre of the back
 - *Sample plane, front view*: the plate as seen along the beam, turned by SRn; the axes give the ST, SZ that bring
   a point onto the beam at SRz = 0. × = beam spot, blue + = analyzer focus projected on the surface, purple ○ = SRn
   axis. Moving the mouse over it shows (under the views) those ST, SZ, the plate position x, y and the sample there.
+- *Plate photo on the riser* (tick box under the views, off by default; grey when there is no plate photo with its
+  corners clicked for this plate): lays the plate photo registered last (in this run, or kept with the session
+  opened) on the riser of the sample plane view: the whole riser, or the part of it the photo shows, resampled with
+  the corners clicked on it. The samples are then only outlined, so the photo shows where each sample and device
+  drawn is on the real plate.
+
+  ![Sample plane with the plate photo on the riser](images/guide/stage_photo_riser.png)
 
 ### Fine tunings by ZPS/CPS at SRz 0: correcting the drawing
 
@@ -634,6 +642,14 @@ first use of a new kind of measurement, check that the point appears where the a
 - **New / Open… / Save** (toolbar): a session holds the plate, the samples and devices (with their corrections) and
   the motor positions, in one JSON file. The first *Save* asks for the file name. Files are written safely: if
   saving fails (disk full, no permission), the previous file stays intact and a message tells you why.
+- **Photos kept with the session.** Every save (also *Save as sample configuration…*) keeps the plate photos used in
+  this run, with the corners and points clicked on them, and the device photos in a folder next to the session file:
+  `<file name>_photos` (for `flake.json`, `flake_photos`). *Open…* (or opening the file at start-up) puts them back in
+  the *recent photos…* lists of the photo windows, even after the program was closed: more samples or devices can be
+  added from them without looking for the photo files or clicking the corners again, and the plate photo can be laid
+  on the riser in Stage & Optics. The status bar says how many photos came back. Such a folder is kept **two weeks**
+  after its last save, then deleted when a session in the same folder is saved or opened; save the session again to
+  keep it longer.
 - **Change plate…**: another plate; the samples are kept and misplaced ones are flagged.
 - **Configuration…**: read-only view of the configuration in use (stage constants, the plate tilt and optics
   reference), made by the beamline staff. An older configuration can be chosen for this session. Under *Motor limits* the min / max of
