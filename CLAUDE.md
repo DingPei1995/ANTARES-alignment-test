@@ -10,6 +10,11 @@ commit and push there, merged into its `main`); ANTARES-srv copies from the publ
 link to or name private paths (memos, tests, tools): `tests/test_publish.py` checks it; development details go to
 DEVELOPMENT.md.
 
+User documents (README files, the user and staff guides and their PDFs, docs/correction_buttons_en.md) are in English
+only (owner, 2026-12-17: no Chinese or French versions). The rule below on Chinese and English versions concerns the
+reports and memos of docs/reports/ only. The guide PDFs embed the screenshots that are mostly photos as JPEG
+(devtools/build_guides.py): rebuild them after a change of a guide or a screenshot.
+
 ## Numbers: always the standard format, never the system locale
 
 The program runs on Windows machines set to other languages (e.g. French, where

@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = (
     ".gitignore", "README.md", "requirements.txt", "pyproject.toml",
     "src", "configs", "QuickAlignment", "RealSampleCalibration", "Agent",
-    "docs/correction_buttons_en.md", "docs/correction_buttons_zh.md", "docs/images",
+    "docs/correction_buttons_en.md", "docs/images",
 )
 # never published, even inside a public folder
 PRIVATE_INSIDE = ("__pycache__",)

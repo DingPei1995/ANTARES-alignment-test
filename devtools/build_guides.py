@@ -1,5 +1,5 @@
 """Build the PDF guides: user guide (QuickAlignment/docs) and beamline staff guide (RealSampleCalibration/docs), in
-English, Chinese and French. Each PDF goes to the ``pdf/`` folder beside its source.
+in English (only, since 2026-12-17). Each PDF goes to the ``pdf/`` folder beside its source.
 
 Each ``<tool>/docs/<GUIDE>_<lang>.md`` is turned into HTML by pandoc (GitHub flavour,
 so the section links work as on GitHub), styled for A4 print and printed to
@@ -14,13 +14,14 @@ Needs:  pandoc, and ``pip install playwright`` with a Chromium it can use
         (``playwright install chromium``, or set ``CHROMIUM`` to a Chrome or
         Chromium executable).
 
-Usage:  python devtools/build_guides.py [user|staff] [en|zh|fr] ...   (default: all)
+Usage:  python devtools/build_guides.py [user|staff] ...   (default: both)
 """
 
 from __future__ import annotations
 
 import html
 import os
+import shutil
 import re
 import struct
 import subprocess
@@ -32,16 +33,12 @@ HERE = Path(__file__).resolve().parent.parent
 GUIDES = {  # key: (folder, source stem, PDF stem, titles)
     "user": ("QuickAlignment", "USER_GUIDE", "QuickAlignment_user_guide", {
         "en": "QuickAlignment — User Guide",
-        "zh": "QuickAlignment 用户指南",
-        "fr": "QuickAlignment — Guide de l'utilisateur",
     }),
     "staff": ("RealSampleCalibration", "STAFF_GUIDE", "RealSampleCalibration_staff_guide", {
         "en": "RealSampleCalibration — Beamline Staff Guide",
-        "zh": "RealSampleCalibration 线站人员指南",
-        "fr": "RealSampleCalibration — Guide du personnel de la ligne",
     }),
 }
-HTML_LANG = {"en": "en", "zh": "zh-CN", "fr": "fr"}
+HTML_LANG = {"en": "en"}  # English only (owner, 2026-12-17: no Chinese or French guides)
 
 CSS = """
 @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
@@ -99,7 +96,44 @@ def _small_images(body: str, docs: Path) -> str:
     return re.sub(r'<img [^>]*src="(images/[^"]+)"[^>]*>', mark, body)
 
 
-def to_html(guide: str, lang: str) -> str:
+PDF_MAX_WIDTH = 1500  # px: the text width of A4 (180 mm) at about 210 dpi
+
+
+def _pdf_image(src: Path, out: Path) -> Path:
+    """The screenshot to put in the PDF. Chromium embeds a PNG as plain RGB (deflated) and a JPEG as it is: a
+    screenshot that is mostly a photo is far smaller as a JPEG (at most PDF_MAX_WIDTH wide), a plain window stays the
+    PNG it is (sharp text, and it compresses well). The full-size lossless photos made the guides 8 MB each. The
+    screenshots in the repository are not changed."""
+    import io
+    from PIL import Image
+    with Image.open(src) as im:
+        im = im.convert("RGB")
+        if im.width > PDF_MAX_WIDTH:
+            im = im.resize((PDF_MAX_WIDTH, round(im.height * PDF_MAX_WIDTH / im.width)), Image.LANCZOS)
+        jpg = io.BytesIO()
+        im.save(jpg, "JPEG", quality=88, optimize=True, progressive=True)
+    if jpg.tell() >= 0.5 * src.stat().st_size:  # a plain window: the original
+        return src
+    target = out / (src.stem + ".jpg")
+    target.write_bytes(jpg.getvalue())
+    return target
+
+
+def _compress_images(body: str, docs: Path, out: Path) -> str:
+    """Point the images of the HTML to compressed copies in `out` (relative to the PDF folder)."""
+    out.mkdir(parents=True, exist_ok=True)
+    done = {}
+
+    def swap(match):
+        src = match.group(1)
+        if src not in done:
+            image = _pdf_image(docs / src, out)
+            done[src] = f"{out.name}/{image.name}" if image.parent == out else f"../{src}"
+        return f'src="{done[src]}"'
+    return re.sub(r'src="(images/[^"]+\.png)"', swap, body)
+
+
+def to_html(guide: str, lang: str, images: Path | None = None) -> str:
     folder, stem, _, titles = GUIDES[guide]
     docs = HERE / folder / "docs"
     source = docs / f"{stem}_{lang}.md"
@@ -112,7 +146,10 @@ def to_html(guide: str, lang: str) -> str:
     missing = [s for s in re.findall(r'src="(images/[^"]+)"', body) if not (docs / s).exists()]
     if missing:
         raise SystemExit(f"{source.name}: missing images: {missing}")
-    body = _small_images(body, docs).replace('src="images/', 'src="../images/')
+    body = _small_images(body, docs)
+    if images is not None:  # compressed copies of the screenshots (beside the PDFs)
+        body = _compress_images(body, docs, images)
+    body = body.replace('src="images/', 'src="../images/')
     return (f"<!doctype html><html lang='{HTML_LANG[lang]}'><head><meta charset='utf-8'>"
             f"<title>{titles[lang]}</title><style>{CSS}</style></head><body>{body}</body></html>")
 
@@ -133,7 +170,8 @@ def build(guides, langs) -> list[Path]:
                 if lang not in titles:
                     continue
                 html_path = out / f"_build_{guide}_{lang}.html"  # beside the PDFs: relative image paths resolve
-                html_path.write_text(to_html(guide, lang), encoding="utf-8")
+                images = out / f"_build_images_{guide}"
+                html_path.write_text(to_html(guide, lang, images), encoding="utf-8")
                 try:
                     page.goto(html_path.as_uri(), wait_until="networkidle")
                     pdf = out / f"{name}_{lang}.pdf"
@@ -143,6 +181,7 @@ def build(guides, langs) -> list[Path]:
                     written.append(pdf)
                 finally:
                     html_path.unlink()
+                    shutil.rmtree(images, ignore_errors=True)
         browser.close()
     return written
 
