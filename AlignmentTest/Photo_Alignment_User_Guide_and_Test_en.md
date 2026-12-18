@@ -58,6 +58,23 @@ When a crystal is cleaved in UHV and its height `H` is unknown, take two viewpor
 
 ![Figure 4: Method 3 (Two chamber photos) UI. (a) Step 1 near-front Photo 1 registration and sample box; (b) Step 2 oblique Photo 2 with pink epipolar height ruler triangulating unknown sample height H.](figs/fig_ui_method3_dual.png)
 
+### 2.4 Exact Clicking Order & 3D Solid/Dashed Line Legend (Common Questions)
+Two visual details in 3D mode often puzzle first-time users (now also shown directly in the 3D dialog legend and illustrated in Figure 5):
+
+1. **Exact clicking order (left photo vs. right model)**:
+   - **Clicks `1 -> 2 -> 3 -> 4` (riser corners)**: watch the red corner marker on the right model, and click those 4 corners clockwise on the **left photo** (`w = 5.0 mm`).
+   - **3D reference pairs (`5a -> 5b`, `6a -> 6b`, ...)**: for each pair, click **first on the left photo (`5a`)** and **then on the matching grey circle on the right plate model (`5b`)**.
+   - **Drawing sample boxes**: once registered, drag a box around the sample's visible top surface on the **right rectified view**.
+2. **Back-plate blue solid vs. dashed outlines & why draggable magenta dots (`5, 6...`) may not sit on the blue corner**:
+   - **Dark blue SOLID** = back-plate **TOP face (`w = 1.1 mm`)**; **light blue DASHED** = back-plate **BOTTOM face (`w = 0.0 mm`)**. Always click pairs `5, 6...` on the **top face (solid)**, not the lower outer silhouette.
+   - Each draggable magenta dot stays at your **exact clicked pixel**, whereas the dark blue outline is the **7-DOF physical camera least-squares reprojection**. A few pixels of offset is normal fit residual; a large gap usually means a point was clicked on the bottom (`0 mm`) edge instead of the top (`1.1 mm`) face.
+3. **Why the green sample box jumps after you draw it and shows an extra dashed box**:
+   - The right view is rectified at the riser top (`H = 0`). When 3D mode is active, releasing the mouse immediately removes viewing parallax for your entered height `H`:
+     - **Green SOLID box** = the sample's **TRUE `(x, y)` plate position** (right view) / **sample top at height `H`** (left 3D prism).
+     - **Grey / light DASHED box** = where you originally dragged (**apparent `H = 0` projection** on the right view / **prism base on the riser** on the left photo). It is a reference overlay, not a duplicate sample.
+
+![Figure 5: (a) Exact clicking sequence between the left photo and right plate model (riser 1-4 -> 3D pairs 5a/5b -> drag sample box on right); (b) visual legend explaining blue solid vs. dashed back-plate outlines, magenta dot fit residuals, and why the green sample box shifts to true (x, y) while leaving a dashed H=0 reference box.](figs/fig_ui_clicking_and_legend.png)
+
 ## 3. Finding the Sample at the Beamline (`Stage & Optics` Tab)
 
 Click **`Samples placed -> Stage`** to open **`Stage & Optics`** (Figure 5):
