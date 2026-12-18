@@ -1,0 +1,91 @@
+field,value
+Grating,1300 tr/mm
+HU256.current_bx1,0.9784025000000001
+HU256.current_bx2,0.39307000000000003
+HU256.current_bzp,0.0
+HU60.gap,15.54615
+HU60.phase,0.0
+MBS.Acqui_mode,Fixed
+MBS.ENo_Steps,983
+MBS.EScale_Max,92.96413889264956
+MBS.EScale_Min,77.03472409264955
+MBS.EScale_Mult,0.0162214
+MBS.SoftBin_Y,20
+MBS.act_scans,5
+MBS.center_ke,85.0
+MBS.defl_x,0.0
+MBS.defl_y,0.0
+MBS.end_ke,92.98036029264955
+MBS.end_x,1234
+MBS.end_y,950
+MBS.frames,100
+MBS.lens_mode,L4Ang0d8
+MBS.max_count,0
+MBS.no_scans,5
+MBS.no_slices,40
+MBS.passenergy,PE200
+MBS.start_ke,77.03472409264955
+MBS.start_x,252
+MBS.start_y,151
+MBS.step_size,0.0162214
+MBS.width,15.945636200000001
+Machine.current,501.208524750448
+Machine.function_mode,TOP-UP
+Machine.life_time,11.209352406075288
+Mono.current_behaviour,Modified Petersen
+Mono.current_constraint,0.40137505265748463
+Mono.current_grating_name,1300 tr/mm
+Mono.current_resolution_criterion,Fixed Slits
+Mono.current_slot_name,#2 - 1300 --> [24.000000 - 1100.000000]
+Mono.encoder_constraint,0.40135932161879195
+Mono.energy,94.99815501574415
+Mono.exit_slit_aperture,99.99817168455809
+Mono.resolution,14.832679383726763
+PhotonEnergy,94.99815501574415
+SPEM_kmax,17.573555103397748
+SPEM_kmin,-18.61528646261978
+SampleTemperature_K,nan
+Spatial.X_actuator,i12-m-cx1/ex/pi/x
+Spatial.Y_actuator,i12-m-cx1/ex/pi/y
+Spatial.invert_x,True
+Spatial.invert_y,False
+Spatial.swap_xy,False
+Traj.actuator_1_1.delta,1.0
+Traj.actuator_1_1.from,180.0
+Traj.actuator_1_1.name,i12-m-cx1/ex/pi/x
+Traj.actuator_1_1.steps,40
+Traj.actuator_1_1.to,220.0
+Traj.actuator_2_1.delta,1.0
+Traj.actuator_2_1.from,70.0
+Traj.actuator_2_1.name,i12-m-cx1/ex/pi/y
+Traj.actuator_2_1.steps,35
+Traj.actuator_2_1.to,105.0
+_case,5
+_group,/AR4_2026-12-14_13-01-47.nxs
+_other_entries,"['AR4_2026-12-14_12-33-49.nxs', 'AR4_2026-12-14_12-53-47.nxs', 'AR4_2026-12-14_13-26-47.nxs', 'AR4_2026-12-14_13-57-36.nxs', 'AR4_2026-12-14_14-05-58.nxs', 'AR4_2026-12-14_14-33-23.nxs', 'AR4_2026-12-14_15-00-50.nxs', 'AR4_2026-12-14_15-31-18.nxs', 'AR4_2026-12-14_16-06-56.nxs', 'AR4_2026-12-14_16-12-45.nxs', 'AR4_2026-12-14_16-24-16.nxs', 'AR4_2026-12-14_17-01-10.nxs', 'AR4_2026-12-14_17-51-42.nxs', 'AR4_2026-12-14_19-05-05.nxs', 'AR4_2026-12-14_20-04-02.nxs', 'AR4_2026-12-14_20-04-02.nxs 2', 'AR4_2026-12-14_20-35-48.nxs', 'AR4_2026-12-14_21-19-26.nxs', 'AR4_2026-12-14_21-19-26.nxs 2', 'AR4_2026-12-14_21-19-26.nxs 3', 'AR4_2026-12-14_21-19-26.nxs 4', 'AR4_2026-12-14_21-19-26.nxs 5', 'AR4_2026-12-14_21-19-26.nxs 6', 'AR4_2026-12-14_22-24-29.nxs', 'AR4_2026-12-14_23-24-42.nxs', 'AR4_2026-12-14_23-24-42.nxs 2', 'AR4_2026-12-14_23-24-42.nxs 3', 'AR4_2026-12-15_09-53-50.nxs', 'AR4_2026-12-15_10-29-14.nxs', 'AR4_2026-12-15_10-51-40.nxs', 'AR4_2026-12-15_11-13-42.nxs', 'AR4_2026-12-15_11-37-27.nxs', 'AR4_2026-12-15_12-04-58.nxs', 'AR4_2026-12-15_12-05-54.nxs', 'AR4_2026-12-15_13-15-03.nxs', 'AR4_2026-12-15_13-52-40.nxs', 'AR4_2026-12-15_14-18-54.nxs', 'AR4_2026-12-15_14-58-49.nxs', 'AR4_2026-12-15_15-13-15.nxs', 'AR4_2026-12-15_15-44-43.nxs', 'AR4_2026-12-15_16-18-32.nxs', 'AR4_2026-12-15_16-51-13.nxs', 'AR4_2026-12-15_17-27-56.nxs', 'AR4_2026-12-15_18-03-23.nxs', 'AR4_2026-12-15_18-33-33.nxs', 'AR4_2026-12-15_20-15-11.nxs', 'AR4_2026-12-15_21-13-25.nxs', 'AR4_2026-12-15_21-27-09.nxs', 'AR4_2026-12-15_21-41-08.nxs', 'AR4_2026-12-15_21-52-24.nxs', 'AR4_2026-12-15_22-04-42.nxs', 'AR4_2026-12-15_22-17-19.nxs', 'AR4_2026-12-15_23-17-09.nxs', 'AR4_2026-12-16_09-25-58.nxs', 'AR4_2026-12-16_10-06-31.nxs', 'AR4_2026-12-16_10-52-59.nxs', 'AR4_2026-12-16_10-58-31.nxs', 'AR4_2026-12-16_11-51-32.nxs', 'AR4_2026-12-16_12-48-26.nxs', 'AR4_2026-12-16_13-48-09.nxs', 'AR4_2026-12-16_14-17-06.nxs', 'AR4_2026-12-16_14-58-44.nxs', 'AR4_2026-12-16_15-36-21.nxs', 'AR4_2026-12-16_16-16-51.nxs', 'AR4_2026-12-16_16-42-37.nxs', 'AR4_2026-12-16_17-06-02.nxs', 'AR4_2026-12-16_17-07-35.nxs', 'AR4_2026-12-16_17-40-18.nxs', 'AR4_2026-12-16_18-53-35.nxs', 'AR4_2026-12-16_19-24-24.nxs', 'AR4_2026-12-16_19-49-55.nxs', 'AR4_2026-12-16_20-23-44.nxs', 'AR4_2026-12-16_20-28-00.nxs', 'AR4_2026-12-16_21-01-47.nxs', 'AR4_2026-12-16_21-42-21.nxs', 'AR4_2026-12-16_21-42-21.nxs 2', 'AR4_2026-12-17_07-32-57.nxs', 'AR4_2026-12-17_07-33-31.nxs', 'AR4_2026-12-17_09-12-39.nxs', 'AR4_2026-12-17_11-12-36.nxs', 'AR4_2026-12-17_17-39-05.nxs', 'AR4_2026-12-17_18-43-00.nxs']"
+exitSlit,99.99817168455809
+loader.name,SOLEIL ANTARES
+origin.entry,img1_0001
+origin.path,D:\Beamtime Data\SZ\AR4\AR4_2026-12-14_13-01-47.nxs
+resolution,14.832679383726763
+start_time,2026-12-14T13:01:47
+Motor.CAP_RZ,-0.358
+Motor.CAP_S,0.0
+Motor.CAP_X,0.0
+Motor.OSA_S,72.00450000000001
+Motor.OSA_X,-2.1906
+Motor.OSA_Z,-5.0026
+Motor.Pinhole_S,-0.0035
+Motor.Pinhole_X,-7.00058620004654
+Motor.Pinhole_Z,-4.998051250028611
+Motor.SRn,120.001536519
+Motor.SRz,0.001914243000001308
+Motor.ZP_ZS,54.0797
+Motor.ZP_ZT,23.3612
+Motor.ZP_ZX,0.3551
+Motor.fine_x,240.0
+Motor.fine_y,140.0
+Motor.fine_z,150.0
+Motor.focus,0.20036875
+Motor.roughX,38.473
+Motor.roughY,-1.652799999999997
