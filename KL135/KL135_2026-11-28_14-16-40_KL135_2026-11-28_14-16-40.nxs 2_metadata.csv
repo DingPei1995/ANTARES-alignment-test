@@ -1,0 +1,83 @@
+field,value
+Grating,1300 tr/mm
+HU256.current_bx1,0.9698575
+HU256.current_bx2,0.401615
+HU256.current_bzp,0.0
+HU60.gap,15.5462
+HU60.phase,-0.0001
+MBS.Acqui_mode,Fixed
+MBS.ENo_Steps,983
+MBS.EScale_Max,90.98359143767985
+MBS.EScale_Min,83.01583983767985
+MBS.EScale_Mult,0.0081138
+MBS.SoftBin_Y,1
+MBS.act_scans,300
+MBS.center_ke,87.0
+MBS.defl_x,12.0
+MBS.defl_y,0.0
+MBS.end_ke,90.99170523767985
+MBS.end_x,1234
+MBS.end_y,950
+MBS.frames,100
+MBS.lens_mode,L4Ang0d8
+MBS.max_count,0
+MBS.no_scans,300
+MBS.no_slices,800
+MBS.passenergy,PE100
+MBS.start_ke,83.01583983767985
+MBS.start_x,252
+MBS.start_y,151
+MBS.step_size,0.0081138
+MBS.width,7.975865399999999
+Machine.current,500.88176063704003
+Machine.function_mode,TOP-UP
+Machine.life_time,11.745315288700631
+Mono.current_behaviour,Modified Petersen
+Mono.current_constraint,0.40137503744429626
+Mono.current_grating_name,1300 tr/mm
+Mono.current_resolution_criterion,Fixed Slits
+Mono.current_slot_name,#2 - 1300 --> [24.000000 - 1100.000000]
+Mono.encoder_constraint,0.4013620183622144
+Mono.energy,94.99850222815131
+Mono.energy_post,94.99826299007925
+Mono.exit_slit_aperture,200.00311626276118
+Mono.resolution,29.666409169249363
+PhotonEnergy,94.99850222815131
+SampleTemperature_K,nan
+Traj.actuator_1_1.delta,0.5
+Traj.actuator_1_1.from,-12.0
+Traj.actuator_1_1.name,i12-m-cx1/ex/mbs/deflx
+Traj.actuator_1_1.steps,48
+Traj.actuator_1_1.to,12.0
+_case,5
+_group,/KL135_2026-11-28_14-16-40.nxs 2
+_other_entries,"['KL135_2026-11-28_11-13-54.nxs', 'KL135_2026-11-28_11-53-16.nxs', 'KL135_2026-11-28_13-00-22.nxs', 'KL135_2026-11-28_13-21-43.nxs', 'KL135_2026-11-28_13-28-16.nxs', 'KL135_2026-11-28_13-37-00.nxs', 'KL135_2026-11-28_13-51-55.nxs', 'KL135_2026-11-28_14-16-40.nxs', 'KL135_2026-11-28_15-32-10.nxs']"
+axis0.role,angle
+duration,52m:56s
+end_time,2026-11-28T15:09:36
+exitSlit,200.00311626276118
+loader.name,SOLEIL ANTARES
+origin.entry,DeflX_0003
+origin.path,D:\Beamtime Data\TV\KL135\KL135_2026-11-28_14-16-40.nxs
+resolution,29.666409169249363
+start_time,2026-11-28T14:16:40
+Motor.CAP_RZ,-0.364
+Motor.CAP_S,0.0
+Motor.CAP_X,0.0
+Motor.OSA_S,72.0
+Motor.OSA_X,-0.5043
+Motor.OSA_Z,-5.002400000000001
+Motor.Pinhole_S,-0.0035
+Motor.Pinhole_X,-7.000636200046539
+Motor.Pinhole_Z,-4.998051250028611
+Motor.SRn,120.000625407
+Motor.SRz,0.0005475750000013079
+Motor.ZP_ZS,53.9391
+Motor.ZP_ZT,23.51
+Motor.ZP_ZX,0.4662
+Motor.fine_x,290.0
+Motor.fine_y,60.0
+Motor.fine_z,150.0
+Motor.focus,-0.67093125
+Motor.roughX,37.426
+Motor.roughY,-2.503199999999997
