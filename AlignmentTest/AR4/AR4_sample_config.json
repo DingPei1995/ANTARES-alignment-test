@@ -1,0 +1,38 @@
+{
+  "layout": {
+    "frame": "plate frame, front view with the tab up: origin = centre of the back plate, +u right, +v up, mm; at SRn=120, SRz=0 a point comes onto the beam at ST = ST0 - u, SZ = SZ0 - v, SN = SN_f + H",
+    "plate_type": "gating",
+    "plate_offset_v": 0.0,
+    "samples": [
+      {
+        "name": "AR4_front",
+        "u": 0.582,
+        "v": 2.443,
+        "length": 0.1,
+        "width": 0.1,
+        "height": 0.525,
+        "devices": [],
+        "sn_checked": null
+      },
+      {
+        "name": "AR4_pdf_topview",
+        "u": 0.592,
+        "v": 2.549,
+        "length": 0.1,
+        "width": 0.1,
+        "height": 0.525,
+        "devices": [],
+        "sn_checked": null
+      }
+    ]
+  },
+  "motors": {
+    "st": -1.652799999999997,
+    "sn": 0.20036875,
+    "sz": 38.473,
+    "srn": 120.0,
+    "srz": 0.0,
+    "pix": 183.0,
+    "piy": 104.0
+  }
+}
